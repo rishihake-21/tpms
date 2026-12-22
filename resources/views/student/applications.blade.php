@@ -11,6 +11,19 @@
         <div class="notice ok" role="status" style="margin-bottom:16px">Your application was submitted. Check the status below for the latest recorded stage.</div>
     @endif
 
+    @if ($applications->isNotEmpty())
+        <section class="card student-interviews" id="interviews" aria-labelledby="h-interviews">
+            <div class="card-h"><h2 id="h-interviews">Upcoming interviews</h2></div>
+            <div>
+                @forelse ($interviews as $slot)
+                    @include('student.partials.interview')
+                @empty
+                    <p class="meta">You have no upcoming interviews.</p>
+                @endforelse
+            </div>
+        </section>
+    @endif
+
     @if ($applications->count())
         @php
             $steps = ['APPLIED' => 'Applied', 'SHORTLISTED' => 'Shortlisted', 'APTITUDE' => 'Aptitude', 'TECHNICAL' => 'Technical', 'HR' => 'HR', 'SELECTED' => 'Selected', 'OFFER_RECEIVED' => 'Offer', 'PLACED' => 'Placed'];

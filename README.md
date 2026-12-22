@@ -20,6 +20,7 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 - [Artisan commands and scheduler](#artisan-commands-and-scheduler)
 - [Project layout](#project-layout)
 - [Routes and API](#routes-and-api)
+  - [Interview scheduling](#interview-scheduling)
 - [Data model and guarantees](#data-model-and-guarantees)
 - [Document storage](#document-storage)
 - [Testing](#testing)
@@ -40,6 +41,7 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 - Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying requires confirmed identity and date of birth, all required academic records verified, and an approved primary resume.
 - Students can use **Ready to apply** on the drive list to find open opportunities they can submit now. Each drive shows any unmet thresholds, pending reviews and profile actions with links to the appropriate sections.
 - Applications move through stages: `APPLIED → SHORTLISTED → APTITUDE → TECHNICAL → HR → SELECTED → OFFER_RECEIVED → PLACED`, plus `REJECTED` and `WITHDRAWN`. The TPO can change stages one at a time or in bulk for a drive.
+- The TPO can preview and schedule interviews. Students see their next interview on the dashboard and the full upcoming schedule in **My applications**.
 - Offers become official placements (`OFFERED → PLACED` or `DECLINED`) once the TPO verifies them.
 - Drives past their application deadline are closed automatically by an hourly scheduled command.
 
@@ -75,6 +77,8 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 ### Prerequisites
 
 PHP 8.2+ (with `pdo_pgsql` and `fileinfo`), Composer, Node.js and npm, and a running PostgreSQL server.
+
+The interview migration enables the PostgreSQL `btree_gist` extension. If the migration account cannot install extensions, have a database administrator run `CREATE EXTENSION IF NOT EXISTS btree_gist` in the target database first. For an existing installation, run `php artisan migrate` before serving the updated portal.
 
 ### Install
 
@@ -244,14 +248,33 @@ The web filter `/student/drives?ready=1` shows only drives with `can_apply=true`
 
 `APPLIED` means an application already exists. Read `my_application_stage` on the list or `my_application.stage` on the detail endpoint for the current stage, including withdrawal. Readiness is a preview. The server checks again on submission.
 
+### Interview scheduling
+
+Open **TPO → Drives → Interview schedule** on a published or closed drive. Choose a round, the first start time, a duration of 5–240 minutes and a room or HTTPS meeting link. Select up to 50 candidates in interview order. The planner assigns consecutive slots and checks for conflicts at preview and again on confirmation. Previewing sends no notices and reserves no time.
+
+- A shortlisted applicant can be scheduled for aptitude, technical or HR. Once a round is reached, the current and subsequent rounds remain available. Booking an interview leaves the application stage unchanged.
+- Each application can have one upcoming booking per round. A student or venue cannot have overlapping slots across drives. Adjacent slots are allowed. Venue matching ignores capitalization and extra spaces. Use one consistent name for each room because aliases are treated as different venues.
+- A confirmed batch, its audit entries and its in-app notices are saved together. The TPO can reschedule or cancel future bookings. A withdrawal, rejection, drive cancellation or stage change releases slots that no longer apply. Students receive updates in the portal, including cancellation reasons.
+- Enter `starts_at` as `YYYY-MM-DDTHH:mm` in `TPMS_TIMEZONE` (default `Asia/Kolkata`). API responses include UTC times, the campus time zone and a local display label.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/tpo/drives/{driveId}/interviews` | List upcoming and in-progress interviews with their current versions |
+| `POST /api/tpo/drives/{driveId}/interviews/preview` | Check ordered `application_ids`, `round` (`APTITUDE`, `TECHNICAL` or `HR`), `starts_at`, `duration_minutes` and `venue` |
+| `POST /api/tpo/drives/{driveId}/interviews` | Confirm the same payload as a single batch |
+| `PATCH /api/tpo/interviews/{id}` | Supply the current `version`, `starts_at`, `duration_minutes` and `venue` |
+| `POST /api/tpo/interviews/{id}/cancel` | Supply the current `version` and a `reason` visible to the student |
+| `GET /api/student/interviews` | List only the signed-in student's upcoming and in-progress interviews |
+
 ## Data model and guarantees
 
-Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `placements`, `reupload_requests`, `audit_logs`, and `notifications`.
+Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `interviews`, `placements`, `reupload_requests`, `audit_logs`, and `notifications`.
 
 Rules are enforced in the database, not only in PHP validation:
 
 - CHECK constraints for levels, ranges, and statuses
 - One `VERIFIED` academic row per (student, level, semester), and one open row per key
+- PostgreSQL exclusion constraints prevent concurrent bookings for the same student or venue during overlapping time ranges
 - One primary resume per student
 - A record can only reference a document belonging to the same student (composite foreign key)
 - A coordinator must have a department

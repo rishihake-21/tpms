@@ -42,6 +42,7 @@ class StudentPageController extends Controller
 
         return view('student.dashboard', $this->context($request, 'student.dashboard', [
             'documents' => array_slice(array_values($documents), 0, 5),
+            'nextInterview' => $student->upcomingInterviews()->first(),
             'notifications' => array_slice($this->loadNotifications($request), 0, 5),
         ]));
     }

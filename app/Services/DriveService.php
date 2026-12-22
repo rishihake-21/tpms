@@ -40,7 +40,7 @@ class DriveService
     /** The only drive fields that may change once published. */
     public const PUBLISHED_EDITABLE = ['description', 'additional_requirements', 'location', 'drive_date', 'application_deadline'];
 
-    public function __construct(private AuditLogger $audit)
+    public function __construct(private AuditLogger $audit, private InterviewService $interviews)
     {
     }
 
@@ -163,6 +163,7 @@ class DriveService
 
             $was = $drive->status->value;
             $drive->forceFill(['status' => DriveStatus::CANCELLED, 'cancel_reason' => $reason, 'closed_at' => now()])->save();
+            $this->interviews->releaseForDrive($drive->id, $tpo);
             $this->audit->record('drive.cancelled', $drive, null, ['status' => $was], ['status' => 'CANCELLED'], $tpo, ['reason' => $reason]);
 
             // Bulk-insert notifications in chunks of 500 instead of N individual queries.

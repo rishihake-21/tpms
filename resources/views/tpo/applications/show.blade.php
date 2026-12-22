@@ -52,6 +52,13 @@
       document.title = a.student.full_name + ' · TPMS';
       $('.ph h1').textContent = a.student.full_name;
       $('.ph .meta').innerHTML = `${esc(a.student.university_id)}${a.student.branch ? ', ' + esc(a.student.branch) : ''}<br><a class="linkbtn" href="${drivesBase}/${a.drive.id}">${esc(a.company || '')}, ${esc(a.drive.title)}</a> ${badge('stage', a.stage)}`;
+      if (['PUBLISHED', 'CLOSED'].includes(a.drive.status) && ['SHORTLISTED', 'APTITUDE', 'TECHNICAL', 'HR'].includes(a.stage)) {
+        const link = document.createElement('a');
+        link.className = 'linkbtn';
+        link.href = drivesBase + '/' + a.drive.id + '/interviews';
+        link.textContent = 'Interview schedule';
+        $('.ph .meta').append(' · ', link);
+      }
       renderProgress();
       renderOffer();
 

@@ -29,6 +29,16 @@
   </div>
 
   <div class="stack">
+    @if ($nextInterview)
+      <section class="card" aria-labelledby="h-interview">
+        <div class="card-h">
+          <h2 id="h-interview">Next interview</h2>
+          <a class="linkbtn" href="{{ route('student.applications') }}#interviews">View schedule →</a>
+        </div>
+        @include('student.partials.interview', ['slot' => $nextInterview])
+      </section>
+    @endif
+
     <section class="card" aria-labelledby="h-ready">
       <div class="card-h"><h2 id="h-ready">Application readiness</h2></div>
       <div class="ready">

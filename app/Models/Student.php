@@ -67,6 +67,11 @@ class Student extends Model
         return $this->hasMany(Document::class);
     }
 
+    public function upcomingInterviews(): HasMany
+    {
+        return $this->hasMany(Interview::class)->upcoming()->with('application.drive.company')->orderBy('starts_at');
+    }
+
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);

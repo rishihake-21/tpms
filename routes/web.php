@@ -239,6 +239,7 @@ Route::middleware(['auth', 'role:student'])
                 'user' => $request->user(),
                 'student' => $student,
                 'applications' => $student->applications()->with(['drive.company', 'history'])->latest()->get(),
+                'interviews' => $student->upcomingInterviews()->get(),
             ]);
 
         })->name('applications');
@@ -320,6 +321,7 @@ Route::middleware(['auth', 'role:tpo'])
         Route::get('/drives/create', [TpoPageController::class, 'createDrive'])->name('drives.create');
         Route::get('/drives/{id}', [TpoPageController::class, 'showDrive'])->whereNumber('id')->name('drives.show');
         Route::get('/drives/{id}/edit', [TpoPageController::class, 'editDrive'])->whereNumber('id')->name('drives.edit');
+        Route::get('/drives/{id}/interviews', [TpoPageController::class, 'interviews'])->whereNumber('id')->name('drives.interviews');
 
         Route::get('/applications', [TpoPageController::class, 'applications'])->name('applications');
         Route::get('/applications/{id}', [TpoPageController::class, 'showApplication'])->whereNumber('id')->name('applications.show');

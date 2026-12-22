@@ -528,3 +528,43 @@ a.user:hover .who b{text-decoration:underline;text-underline-offset:2px}
 
 /* stacked rows read top to bottom, so numbers are left-aligned there */
 @container ct (max-width:760px){.tbl td.num,.tbl th.num{text-align:left}}
+
+/* Interview planner and student schedule */
+.interview-page,.booking,.interview-note{overflow-wrap:anywhere}
+.plan-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:32px}
+.plan-fields,.candidate-panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+.plan-fields input{min-width:0}
+.candidate-panel{gap:10px;border-left:1px solid var(--border-row);padding-left:32px}
+.candidate-tools,.plan-actions,.preview-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.candidate-tools .linkbtn:disabled{color:var(--text-muted);text-decoration:none}
+.candidate-list{border:1px solid var(--border);border-radius:4px;max-height:196px;overflow:auto;overscroll-behavior:contain}
+.candidate-option{display:grid;grid-template-columns:18px minmax(0,1fr) 28px;align-items:center;gap:12px;padding:9px 12px;cursor:pointer}
+.candidate-option+.candidate-option,.booking+.booking,.preview-list li+li{border-top:1px solid var(--border-row)}
+.candidate-option:hover{background:var(--surface-2)}
+.candidate-option:has(:checked){background:var(--brand-tint)}
+.candidate-option input{width:16px;height:16px;margin:0;accent-color:var(--brand)}
+.candidate-option .meta{display:block}
+.candidate-order{text-align:right;color:var(--brand-hover);font-weight:700}
+.plan-actions{margin-top:20px;padding-top:16px;border-top:1px solid var(--border-row)}
+.plan-actions .meta{flex:1 1 250px}
+#plan-error{margin-top:16px;white-space:pre-line}
+.preview-list{list-style:decimal inside;padding:0;counter-reset:slots;max-height:45vh;overflow:auto}
+.preview-list li{counter-increment:slots;padding:12px 0}
+.preview-list li div::before{content:counter(slots) ". ";font-weight:600;color:var(--text-muted)}
+.booking{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:12px 20px;padding:14px 0}
+.booking:last-child{padding-bottom:0}
+.booking:first-child{padding-top:0}
+.student-booking{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)}
+.student-interviews{margin-bottom:24px}
+@container ct (max-width:640px){
+  .interview-note{flex-direction:column;gap:8px}
+  .interview-note .r{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+}
+@container ct (max-width:820px){
+  .plan-grid,.booking{grid-template-columns:minmax(0,1fr)}
+  .plan-grid{gap:20px}
+  .candidate-panel{border:0;padding:0}
+  .booking{gap:8px}
+  .plan-actions .btn{height:40px}
+  .booking .btn{height:36px}
+}

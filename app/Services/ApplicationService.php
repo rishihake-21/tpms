@@ -27,6 +27,7 @@ class ApplicationService
         private VerifiedAcademicProfileService $academics,
         private ProfileCompletenessService $completeness,
         private AuditLogger $audit,
+        private InterviewService $interviews,
     ) {
     }
 
@@ -188,6 +189,8 @@ class ApplicationService
                 'updated_at' => $now,
             ]);
 
+            $this->interviews->releaseForStage($ids, $to, $tpo);
+
             $historyRows = [];
             $auditRows = [];
             $notificationRows = [];
@@ -298,6 +301,7 @@ class ApplicationService
         $from = $application->stage;
         $application->forceFill(['stage' => $to, 'stage_updated_at' => now()])->save();
 
+        $this->interviews->releaseForStage([$application->id], $to, $actor);
         $this->history($application, $from, $to, $actor, $remarks);
         $this->audit->record($auditAction, $application, $application->student_id,
             ['stage' => $from->value], ['stage' => $to->value], $actor, ['remarks' => $remarks]);

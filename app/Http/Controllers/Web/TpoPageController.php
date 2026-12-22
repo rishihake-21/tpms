@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\ApplicationStage;
+use App\Enums\DriveStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\InterviewScheduleRequest;
 use App\Models\Application;
 use App\Models\Company;
 use App\Models\Department;
+use App\Models\Interview;
 use App\Models\PlacementDrive;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Renders the TPO pages. Pages only carry the data needed to build the screen (company and department lists,
- * batch years); everything else is loaded by the page script from the JSON API, so each rule lives in one place.
+ * Renders TPO pages and their initial form options. Page scripts use the JSON API for updates.
  */
 class TpoPageController extends Controller
 {
@@ -62,6 +65,21 @@ class TpoPageController extends Controller
         PlacementDrive::query()->findOrFail($id);
 
         return view('tpo.drives.show', ['driveId' => $id]);
+    }
+
+    public function interviews(int $id)
+    {
+        $drive = PlacementDrive::query()->with('company')->findOrFail($id);
+        abort_unless(in_array($drive->status, [DriveStatus::PUBLISHED, DriveStatus::CLOSED], true), 404);
+
+        return view('tpo.drives.interviews', [
+            'drive' => $drive,
+            'candidates' => $drive->applications()->whereIn('stage', ApplicationStage::recruitmentValues())
+                ->with('student:id,full_name,university_id')->orderBy('id')->get(['id', 'student_id', 'stage']),
+            'rounds' => Interview::ROUNDS,
+            'maxCandidates' => InterviewScheduleRequest::MAX_CANDIDATES,
+            'timezone' => config('tpms.timezone'),
+        ]);
     }
 
     public function applications()

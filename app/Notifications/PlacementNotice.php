@@ -6,7 +6,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * One in-app notification type for the whole placement flow.
- * kind: drive_published | drive_cancelled | stage_changed | offer_recorded | placed | offer_declined
+ * Includes drive, stage, interview, offer and placement updates.
  */
 class PlacementNotice extends Notification
 {

@@ -48,6 +48,13 @@ Route::middleware('role:tpo')->prefix('tpo')->group(function () {
     Route::post('applications/{id}/offer', [Tpo\ApplicationController::class, 'recordOffer'])->whereNumber('id');
     Route::post('drives/{driveId}/applications/bulk-stage', [Tpo\ApplicationController::class, 'bulkChangeStage'])->whereNumber('driveId');
 
+    // Interview scheduling
+    Route::get('drives/{driveId}/interviews', [Tpo\InterviewController::class, 'index'])->whereNumber('driveId');
+    Route::post('drives/{driveId}/interviews/preview', [Tpo\InterviewController::class, 'preview'])->whereNumber('driveId');
+    Route::post('drives/{driveId}/interviews', [Tpo\InterviewController::class, 'store'])->whereNumber('driveId');
+    Route::patch('interviews/{id}', [Tpo\InterviewController::class, 'update'])->whereNumber('id');
+    Route::post('interviews/{id}/cancel', [Tpo\InterviewController::class, 'cancel'])->whereNumber('id');
+
     // official placements
     Route::get('placements', [Tpo\PlacementController::class, 'index']);
     Route::post('placements', [Tpo\PlacementController::class, 'store']);
@@ -95,6 +102,7 @@ Route::middleware('role:student')->prefix('student')->group(function () {
     Route::get('drives/{id}', [Student\DriveController::class, 'show'])->whereNumber('id');
     Route::post('drives/{id}/apply', [Student\DriveController::class, 'apply'])->whereNumber('id')->middleware('throttle:20,1');
 
+    Route::get('interviews', [Student\InterviewController::class, 'index']);
     Route::get('applications', [Student\ApplicationController::class, 'index']);
     Route::post('applications/{id}/withdraw', [Student\ApplicationController::class, 'withdraw'])->whereNumber('id');
 
