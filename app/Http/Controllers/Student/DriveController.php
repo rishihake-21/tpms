@@ -2,18 +2,12 @@
 
 namespace App\Http\Controllers\Student;
 
-use App\Enums\DriveStatus;
 use App\Http\Controllers\Controller;
-use App\Models\Application;
 use App\Models\PlacementDrive;
-use App\Models\Student;
 use App\Services\ApplicationService;
-use App\Services\EligibilityEngine;
-use App\Services\ProfileCompletenessService;
-use App\Services\VerifiedAcademicProfileService;
+use App\Services\Student\StudentDriveService;
 use App\Support\DrivePresenter;
-use App\Support\EligibilityResult;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\DriveReadiness;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,66 +17,36 @@ use Illuminate\Http\Request;
  */
 class DriveController extends Controller
 {
-    public function __construct(
-        private EligibilityEngine $engine,
-        private VerifiedAcademicProfileService $academics,
-    ) {
-    }
+    public function __construct(private StudentDriveService $drives) {}
 
-    public function index(Request $request, ProfileCompletenessService $completeness): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $request->validate(['scope' => ['sometimes', 'in:eligible,all']]);
-        $student = $this->currentStudent($request);
-        $scope = $request->string('scope', 'eligible')->toString();
+        $filters = $request->validate(['scope' => ['sometimes', 'in:eligible,all']]);
+        $items = $this->drives->publishedFor($this->currentStudent($request), openOnly: true);
 
-        $drives = $this->targetedDrives($student)
-            ->where('status', DriveStatus::PUBLISHED->value)->where('application_deadline', '>', now())
-            ->with(['company:id,name', 'eligibility', 'branches', 'departments.program'])->orderBy('application_deadline')->get();
+        if (($filters['scope'] ?? 'eligible') === 'eligible') {
+            $items = $items->filter(fn (DriveReadiness $item) => $item->eligibility->isEligible() || $item->application !== null);
+        }
 
-        $applied = Application::query()->where('student_id', $student->id)->pluck('stage', 'drive_id');
-        $liveRecords = $drives->isNotEmpty() ? $student->academicRecords()->live()->get() : collect();
-        $snapshot = $drives->isNotEmpty() ? $this->academics->fromRecords($student, $liveRecords) : null;
-        $profileReady = $drives->isNotEmpty() ? $completeness->summarize($student, $liveRecords)['can_apply'] : false;
-
-        $items = $drives->map(function (PlacementDrive $drive) use ($student, $applied, $profileReady, $snapshot) {
-            $result = $this->engine->evaluateWithSnapshot($student, $drive, $snapshot);
-            $mine = $applied[$drive->id] ?? null;
-
-            return DrivePresenter::summary($drive) + [
-                'eligibility' => ['status' => $result->status, 'reasons' => $result->reasons()],
-                'my_application_stage' => $mine?->value,
-                'can_apply' => $mine === null && $result->isEligible() && $profileReady,
+        $data = $items->values()->map(function (DriveReadiness $item) {
+            return DrivePresenter::summary($item->drive) + $item->toArray() + [
+                'eligibility' => ['status' => $item->eligibility->status, 'reasons' => $item->eligibility->reasons()],
+                'my_application_stage' => $item->application?->stage->value,
             ];
         });
 
-        if ($scope === 'eligible') {
-            $items = $items->filter(fn ($i) => $i['eligibility']['status'] === EligibilityResult::ELIGIBLE || $i['my_application_stage'] !== null);
-        }
-
-        return response()->json(['data' => $items->values()]);
+        return response()->json(['data' => $data]);
     }
 
     public function show(Request $request, int $id): JsonResponse
     {
-        $student = $this->currentStudent($request);
+        $item = $this->drives->findFor($this->currentStudent($request), $id);
+        $mine = $item->application;
+        $detail = DrivePresenter::detail($item->drive);
 
-        $drive = PlacementDrive::query()->whereIn('status', [DriveStatus::PUBLISHED->value, DriveStatus::CLOSED->value])
-            ->where(fn (Builder $q) => $q
-                ->where(fn (Builder $t) => $this->scopeTargeted($t, $student))
-                ->orWhereHas('applications', fn (Builder $a) => $a->where('student_id', $student->id)))
-            ->with(['company', 'eligibility', 'branches', 'departments.program'])
-            ->findOrFail($id);
-
-        $result = $this->engine->evaluate($student, $drive);
-        $mine = Application::query()->where('drive_id', $drive->id)->where('student_id', $student->id)->first();
-
-        // array_merge, not `+`: detail() already has an `eligibility` key (the drive's criteria), and `+` would keep it
-        // and silently drop this student's result. The criteria stay available under `criteria`.
-        $detail = DrivePresenter::detail($drive);
-
-        return response()->json(['data' => array_merge($detail, [
+        return response()->json(['data' => array_merge($detail, $item->toArray(), [
             'criteria' => $detail['eligibility'],
-            'eligibility' => $result->toArray(),   // full per-criterion breakdown
+            'eligibility' => $item->eligibility->toArray(),
             'my_application' => $mine ? ['id' => $mine->id, 'stage' => $mine->stage->value, 'applied_at' => $mine->applied_at] : null,
         ])]);
     }
@@ -100,25 +64,5 @@ class DriveController extends Controller
             'stage' => $application->stage->value,
             'applied_at' => $application->applied_at,
         ]], 201);
-    }
-
-    private function targetedDrives(Student $student): Builder
-    {
-        return PlacementDrive::query()->where(fn (Builder $q) => $this->scopeTargeted($q, $student));
-    }
-
-    /** Same graduation year and a target department that includes every one of its divisions. */
-    private function scopeTargeted(Builder $query, Student $student): Builder
-    {
-        return $query->where('graduation_year', $student->graduation_year)
-            ->where(function (Builder $target) use ($student) {
-                $target->whereHas('departments', fn (Builder $d) => $d->where('departments.id', $student->department_id))
-                    ->orWhere(function (Builder $legacy) use ($student) {
-                        $legacy->whereDoesntHave('departments')
-                            ->whereHas('branches', function (Builder $branch) use ($student) {
-                                $branch->where('branches.department_id', $student->department_id);
-                            });
-                    });
-            });
     }
 }

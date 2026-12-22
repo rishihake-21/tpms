@@ -36,8 +36,9 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 
 **Placement drives and recruitment**
 - The TPO manages companies and drives (`DRAFT → PUBLISHED → CLOSED` or `CANCELLED`) with eligibility criteria: graduation year, target departments (all of their divisions), and academic thresholds.
-- An **eligibility engine** evaluates student × drive using **verified academic values only**, returns a reason for every failed or unverified criterion, and is re-evaluated when a student views a drive and again when they apply. Already-placed students are excluded.
-- Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying also requires a confirmed identity and an approved primary resume.
+- An **eligibility engine** evaluates student × drive using **verified academic values only**, returns a reason for every failed or unverified criterion, and is re-evaluated when a student views a drive and again when they apply. Already-placed students are excluded unless the drive explicitly accepts them.
+- Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying requires confirmed identity and date of birth, all required academic records verified, and an approved primary resume.
+- Students can use **Ready to apply** on the drive list to find open opportunities they can submit now. Each drive shows any unmet thresholds, pending reviews and profile actions with links to the appropriate sections.
 - Applications move through stages: `APPLIED → SHORTLISTED → APTITUDE → TECHNICAL → HR → SELECTED → OFFER_RECEIVED → PLACED`, plus `REJECTED` and `WITHDRAWN`. The TPO can change stages one at a time or in bulk for a drive.
 - Offers become official placements (`OFFERED → PLACED` or `DECLINED`) once the TPO verifies them.
 - Drives past their application deadline are closed automatically by an hourly scheduled command.
@@ -214,9 +215,9 @@ tests/                    Feature tests for each module
 
 ## Routes and API
 
-The portal's form submissions and the JSON API share the same controllers.
+The student portal and JSON API use the same drive visibility and readiness checks.
 
-- **Web (session + CSRF):** pages live under `/student`, `/coordinator`, `/tpo`, and `/admin`. Every write endpoint sits under an `/x/` prefix (for example `POST /student/x/academic-records`), so it is never confused with the JSON API.
+- **Web (session + CSRF):** pages live under `/student`, `/coordinator`, `/tpo`, and `/admin`. Student profile writes use routes such as `POST /student/x/academic-records`. Drive applications use the authenticated API.
 - **API (`/api`, Sanctum):**
 
 | Area | Highlights |
@@ -229,6 +230,19 @@ The portal's form submissions and the JSON API share the same controllers.
 | Files | `GET /api/documents/{uuid}/download` |
 
 Reject requests take `{"reason_code": "...", "reason": "required for OTHER"}`. Run `php artisan route:list` for the full list.
+
+### Student drive readiness
+
+The web filter `/student/drives?ready=1` shows only drives with `can_apply=true`. Both `GET /api/student/drives` and `GET /api/student/drives/{id}` return `can_apply` and a `readiness` object. The API list retains its default scope of eligible drives and existing applications before the deadline. Use `?scope=all` to include unmet criteria for targeted drives.
+
+| Field | Meaning |
+|---|---|
+| `eligibility.status` | Whether the student meets the drive criteria based on verified records and placement rules |
+| `readiness.status` | `READY`, `ACTION_REQUIRED`, `PENDING`, `NOT_ELIGIBLE`, `LOCKED`, `UNAVAILABLE` or `APPLIED` |
+| `readiness.profile_blockers` | Required profile sections with their status and the next action or pending review |
+| `readiness.reason` | An explanation for a locked profile or unavailable drive, otherwise null |
+
+`APPLIED` means an application already exists. Read `my_application_stage` on the list or `my_application.stage` on the detail endpoint for the current stage, including withdrawal. Readiness is a preview. The server checks again on submission.
 
 ## Data model and guarantees
 
@@ -289,4 +303,4 @@ The migration `2026_10_20_000001_add_program_department_division_hierarchy` **ca
 - Corrections to locked records are handled by a coordinator unlock rather than a separate request workflow.
 - The `hod` role is reserved and has no portal yet.
 - Legacy `branches` / `branch_id` are still kept for old roster files and API clients. Re-importing a legacy `branch_code` file moves students back to a default division.
-- Semesters are capped at 8.
+- Programmes support 1 to 12 semesters. The default is 8 when no duration is supplied.

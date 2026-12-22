@@ -28,6 +28,27 @@ class ProfileCompletenessService
             ? $student->experiences->filter(fn ($e) => $e->status !== RecordStatus::SUPERSEDED)
             : $student->experiences()->live()->get();
 
+        $required = $this->applicationRequirements($student, $records);
+        $sections = [
+            'A_identity' => $required['sections']['A_identity'],
+            'B_contact' => $this->contact($student),
+            'C_academic' => $required['sections']['C_academic'],
+            'D_skills_links' => $this->skills($student),
+            'E_experience' => $this->experience($experiences),
+            'F_preferences' => $this->preferences($student),
+            'G_resume' => $required['sections']['G_resume'],
+        ];
+
+        return [
+            'sections' => $sections,
+            'can_apply' => $required['can_apply'],
+            'blockers' => $required['blockers'],
+        ];
+    }
+
+    /** Only the mandatory sections. Keep the exact resume used in this decision for the review page. */
+    public function applicationRequirements(Student $student, Collection $records): array
+    {
         $resume = $student->relationLoaded('documents')
             ? $student->documents->first(fn ($d) => $d->document_type === DocumentType::RESUME && $d->is_primary && $d->status !== DocumentStatus::SUPERSEDED)
             : $student->documents()
@@ -38,23 +59,21 @@ class ProfileCompletenessService
 
         $sections = [
             'A_identity' => $this->identity($student),
-            'B_contact' => $this->contact($student),
             'C_academic' => $this->academic($student, $records),
-            'D_skills_links' => $this->skills($student),
-            'E_experience' => $this->experience($experiences),
-            'F_preferences' => $this->preferences($student),
             'G_resume' => $this->resume($resume),
         ];
 
         $blockers = [];
-        foreach (['A_identity', 'C_academic', 'G_resume'] as $key) {
-            if ($sections[$key]['status'] !== 'COMPLETE') {
-                $blockers[] = ['section' => $key, 'status' => $sections[$key]['status'], 'hint' => $sections[$key]['hint']];
+        foreach ($sections as $key => $section) {
+            if ($section['status'] !== 'COMPLETE') {
+                $blockers[] = ['section' => $key, 'status' => $section['status'], 'hint' => $section['hint']];
             }
         }
 
         return [
             'sections' => $sections,
+            'resume' => $resume,
+            'locked' => $student->isLocked(),
             'can_apply' => $blockers === [] && ! $student->isLocked(),
             'blockers' => $blockers,
         ];
@@ -105,7 +124,21 @@ class ProfileCompletenessService
             $status = $this->worst($status, $sectionStatus);
         }
 
-        return $this->section($status, 'Add and submit the missing academic records with their marksheets.') + ['items' => $items];
+        $actions = [];
+        $byStatus = collect($items)->groupBy('status');
+        foreach ([
+            'REJECTED' => 'Correct and resubmit %s.',
+            'MISSING' => 'Upload marksheets for %s.',
+            'DRAFT' => 'Submit %s for review.',
+            'PENDING' => 'Awaiting verification of %s.',
+        ] as $state => $instruction) {
+            if ($byStatus->has($state)) {
+                $labels = $byStatus[$state]->pluck('record')->join(', ', ' and ');
+                $actions[] = sprintf($instruction, $labels);
+            }
+        }
+
+        return $this->section($status, implode(' ', $actions)) + ['items' => $items];
     }
 
     private function skills(Student $s): array
@@ -146,7 +179,12 @@ class ProfileCompletenessService
             default => 'IN_REVIEW',
         };
 
-        return $this->section($status, 'Upload a resume and wait for the coordinator to approve it.');
+        return $this->section($status, match ($status) {
+            'IN_REVIEW' => 'Your primary resume is awaiting coordinator approval.',
+            'ACTION_REQUIRED' => 'Review the rejection reason and replace your primary resume.',
+            'INCOMPLETE' => 'Upload a primary resume for approval.',
+            default => '',
+        });
     }
 
     private function section(string $status, string $hint): array

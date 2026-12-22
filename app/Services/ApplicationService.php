@@ -37,10 +37,9 @@ class ApplicationService
         $drive->loadMissing(['company', 'eligibility', 'branches', 'departments']);
         $student->loadMissing(['department.program', 'division']);
 
-
-        abort_unless($drive->status === DriveStatus::PUBLISHED, 409, 'This drive is not accepting applications.');
-        abort_unless($drive->company?->is_active, 409, 'This company is inactive and not accepting applications.');
-        abort_if($drive->application_deadline === null || $drive->application_deadline->lte(now()), 409, 'The application deadline has passed.');
+        if (($reason = $drive->applicationClosureReason()) !== null) {
+            abort(409, $reason);
+        }
         abort_if($student->isLocked(), 423, 'Your profile is locked. Contact the T&P office.');
         abort_if(
             Application::query()->where('drive_id', $drive->id)->where('student_id', $student->id)->exists(),
@@ -60,7 +59,7 @@ class ApplicationService
             throw ValidationException::withMessages(['eligibility' => $result->reasons() ?: ['You are not eligible for this drive.']]);
         }
 
-        $summary = $this->completeness->summarize($student, $liveRecords);
+        $summary = $this->completeness->applicationRequirements($student, $liveRecords);
         if (! $summary['can_apply']) {
             throw ValidationException::withMessages([
                 'profile' => array_map(fn ($b) => $b['hint'], $summary['blockers']) ?: ['Your profile is not ready to apply.'],
@@ -72,9 +71,9 @@ class ApplicationService
                 // Re-verify drive is still published without holding an exclusive row lock on placement_drives
                 // across thousands of concurrent student applications.
                 $freshDrive = PlacementDrive::query()->with('company')->whereKey($drive->id)->firstOrFail();
-                abort_unless($freshDrive->status === DriveStatus::PUBLISHED, 409, 'This drive is not accepting applications.');
-                abort_unless($freshDrive->company?->is_active, 409, 'This company is inactive and not accepting applications.');
-                abort_if($freshDrive->application_deadline === null || $freshDrive->application_deadline->lte(now()), 409, 'The application deadline has passed.');
+                if (($reason = $freshDrive->applicationClosureReason()) !== null) {
+                    abort(409, $reason);
+                }
                 abort_if(
                     Application::query()->where('drive_id', $drive->id)->where('student_id', $student->id)->exists(),
                     409,

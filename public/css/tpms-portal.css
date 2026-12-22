@@ -461,8 +461,32 @@ a.user:hover .who b{text-decoration:underline;text-underline-offset:2px}
 .filters.inline .field{flex:none;width:140px;min-width:0}
 
 /* ---------- student: drive list ---------- */
+.drive-filters{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--border)}
+.drive-filters a{padding:8px 0;border-bottom:2px solid transparent;font-weight:600;color:var(--text-muted);text-decoration:none}
+.drive-filters a:hover,.drive-filters a[aria-current]{color:var(--link);border-color:currentColor}
+.drive-filters span{margin-left:4px;font-variant-numeric:tabular-nums}
+.drive-main,.drive-task,.drive-review,.drive-heading,.drive-detail{overflow-wrap:anywhere}
+.drive-detail .dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.drive-detail .sticky-side{position:sticky;top:16px;align-self:start}
+.drive-review .meta+.list{margin-top:12px}
+.drive-review #application-feedback{display:block;margin-bottom:16px}
+@container ct (max-width:900px){
+  .drive-detail{display:flex;flex-direction:column}
+  .drive-detail .sticky-side{order:-1;position:static;align-self:stretch}
+}
+@container ct (max-width:380px){
+  .drive-detail .dl,.drive-review .dl{grid-template-columns:minmax(0,1fr)}
+  .drive-filters{gap:8px 16px}
+}
+.drive-status{margin-top:8px;font-size:13px;font-weight:600;color:var(--text-muted)}
+.drive-status[data-status=READY]{color:var(--ok-fg)}
+.drive-status[data-status=NOT_ELIGIBLE],.drive-status[data-status=LOCKED]{color:var(--no-fg)}
+.drive-status[data-status=ACTION_REQUIRED],.drive-status[data-status=PENDING]{color:var(--wait-fg)}
+.drive-readiness{margin-bottom:16px}
+.drive-task{padding:10px 0;border-bottom:1px solid var(--border-row)}
+.drive-task p,.drive-readiness .notice p{margin-top:4px}
 .drives{margin:0;padding:0;list-style:none}
-.drive{display:grid;grid-template-columns:minmax(0,1fr) 110px 170px auto;gap:12px 24px;align-items:center;padding:16px 20px;border-top:1px solid var(--border-row);transition:background-color .15s ease}
+.drive{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,max-content) 170px 150px;gap:12px 24px;align-items:center;padding:16px 20px;border-top:1px solid var(--border-row);transition:background-color .15s ease}
 .drive:first-child{border-top:0}
 .drive:hover{background:var(--surface-2)}
 .drive-co{font:600 12px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
@@ -491,13 +515,11 @@ a.user:hover .who b{text-decoration:underline;text-underline-offset:2px}
   .drive-pay,.drive-due{grid-column:1}
   .drive>.btn{grid-column:2;grid-row:1}
   .track{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}
-  .sticky-side{position:static}
 }
 @container ct (max-width:640px){
   .drive{grid-template-columns:minmax(0,1fr)}
   .drive>.btn{grid-column:1;grid-row:auto;width:100%}
 }
-.sticky-side{position:sticky;top:16px;align-self:start}
 @media (prefers-reduced-motion:reduce){.drive{transition:none}}
 
 /* a metric that links to its list: the number keeps the metric's size */

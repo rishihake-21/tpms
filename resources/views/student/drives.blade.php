@@ -4,15 +4,23 @@
 
 @section('content')
     <x-ui.page-header title="Placement drives"
-        :meta="e('Published drives'.(($studentGroup = $student->division?->name ?? $student->branch?->name) ? ' · '.$studentGroup.' · Batch '.$student->graduation_year : '').'. Closing soonest first, closed drives last.')">
+        :meta="e('Published drives'.(($studentGroup = $student->division?->name ?? $student->branch?->name) ? ' · '.$studentGroup.' · Batch '.$student->graduation_year : '').'. Open drives are sorted by deadline.')">
         <a href="{{ route('student.documents') }}#sec-upload" class="btn btn-secondary">Review my resume</a>
     </x-ui.page-header>
 
-    @if ($drives->count())
-        <section class="card flush" aria-label="Drives open for applications">
+    @if ($totalCount)
+        <nav class="drive-filters" aria-label="Filter placement drives">
+            <a href="{{ route('student.drives') }}" @if (!$readyOnly) aria-current="page" @endif>All drives <span>{{ $totalCount }}</span></a>
+            <a href="{{ route('student.drives', ['ready' => 1]) }}" @if ($readyOnly) aria-current="page" @endif>Ready to apply <span>{{ $readyCount }}</span></a>
+        </nav>
+    @endif
+
+    @if ($drives->isNotEmpty())
+        <section class="card flush" aria-label="Placement drives">
             <ul class="drives">
-                @foreach ($drives->sortBy(fn ($d) => [(int) ($d->application_deadline?->isPast() ?? false), $d->application_deadline?->timestamp ?? PHP_INT_MAX]) as $drive)
+                @foreach ($drives as $item)
                     @php
+                        $drive = $item->drive;
                         $c = $drive->eligibility;
                         $crit = $c ? array_filter([
                             $c->min_cgpa !== null ? 'CGPA ≥ '.$c->min_cgpa : null,
@@ -25,9 +33,9 @@
                         $hours = $drive->application_deadline ? now()->diffInHours($drive->application_deadline, false) : null;
                         $left = match (true) {
                             $hours === null => null,
-                            $hours < 0 => 'Closed',
-                            $hours < 24 => 'Closes today',
-                            $hours < 48 => '1 day left',
+                            $hours <= 0 => 'Closed',
+                            $hours < 1 => 'Closes in under an hour',
+                            $hours < 24 => 'Closes in under 24 hours',
                             $hours < 24 * 7 => (int) ceil($hours / 24).' days left',
                             default => null,
                         };
@@ -36,8 +44,22 @@
                         <div class="drive-main">
                             <div class="drive-co">{{ $drive->company?->name ?? 'Company to be announced' }}</div>
                             <a class="drive-t" href="{{ route('student.drives.show', $drive->id) }}">{{ $drive->title }}</a>
+                            <div class="drive-status" data-status="{{ $item->status }}">
+                                @if ($item->application)
+                                    Application · {{ str($item->application->stage->value)->replace('_', ' ')->lower()->ucfirst() }}
+                                @else
+                                    {{ $item->label }}
+                                @endif
+                            </div>
+                            @if ($item->reason)
+                                <p class="meta">{{ $item->reason }}</p>
+                            @elseif ($item->status === 'NOT_ELIGIBLE')
+                                <p class="meta">{{ collect($item->eligibility->checks)->firstWhere('result', 'FAIL')['message'] }}</p>
+                            @elseif ($item->status === 'ACTION_REQUIRED')
+                                <p class="meta">{{ collect(\App\Support\StudentUi::blockers($item->profile))->where('status', '!=', 'IN_REVIEW')->pluck('name')->implode(' · ') }}</p>
+                            @endif
                             @if ($crit)
-                                <ul class="crit" aria-label="Eligibility">@foreach ($crit as $item)<li>{{ $item }}</li>@endforeach</ul>
+                                <ul class="crit" aria-label="Eligibility">@foreach ($crit as $criterion)<li>{{ $criterion }}</li>@endforeach</ul>
                             @else
                                 <p class="meta" style="margin:8px 0 0">No academic thresholds listed</p>
                             @endif
@@ -58,16 +80,25 @@
                             @else
                                 <span class="meta">Deadline not set</span>
                             @endif
-                            @if ($drive->status->value !== 'PUBLISHED')
-                                <span class="badge b-{{ $drive->status->value === 'CLOSED' ? 'no' : 'wait' }}">{{ str_replace('_', ' ', $drive->status->value) }}</span>
-                            @endif
                         </div>
-                        <a href="{{ route('student.drives.show', $drive->id) }}" class="btn btn-secondary">View drive</a>
+                        @if ($item->canApply())
+                            <a href="{{ route('student.drives.apply', $drive) }}" class="btn btn-primary">Review &amp; apply</a>
+                        @elseif ($item->application)
+                            <a href="{{ route('student.applications') }}" class="btn btn-secondary">My applications</a>
+                        @else
+                            <a href="{{ route('student.drives.show', $drive) }}" class="btn btn-secondary">View drive</a>
+                        @endif
                     </li>
                 @endforeach
             </ul>
         </section>
         <p class="meta" style="margin-top:12px">Eligibility and profile readiness are checked again when you submit an application.</p>
+    @elseif ($readyOnly && $totalCount)
+        <section class="card">
+            <h2>No drives are ready to apply for yet</h2>
+            <p class="meta">Open a drive to see its requirements and any outstanding profile checks.</p>
+            <a class="linkbtn" href="{{ route('student.drives') }}">View all drives</a>
+        </section>
     @else
         <section class="card">
             <p class="empty">No published placement drives are available right now. Check again later or contact your T&amp;P coordinator if you think a drive should be visible.</p>

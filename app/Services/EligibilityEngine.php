@@ -51,6 +51,25 @@ class EligibilityEngine
     }
 
     /**
+     * One student's drive list uses one placement lookup and one verified snapshot.
+     *
+     * @param  Collection<int, PlacementDrive>  $drives  Drives with eligibility and targets loaded.
+     * @return array<int, EligibilityResult>  Keyed by drive ID.
+     */
+    public function evaluateDrives(Student $student, Collection $drives, VerifiedAcademicSnapshot $snapshot): array
+    {
+        $placed = $drives->contains(fn (PlacementDrive $drive) => ! $drive->allow_placed_students)
+            && Placement::query()->where('student_id', $student->id)->where('status', 'PLACED')->exists();
+
+        $results = [];
+        foreach ($drives as $drive) {
+            $results[$drive->id] = $this->check($student, $drive, $snapshot, $placed);
+        }
+
+        return $results;
+    }
+
+    /**
      * Same check for many students with two queries in total.
      *
      * @param  Collection<int, Student>  $students
