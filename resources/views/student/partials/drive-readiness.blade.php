@@ -14,6 +14,12 @@
                 <p>{{ $readiness->reason }}</p>
             @elseif ($readiness->canApply())
                 <p>Your verified records meet the criteria and your primary resume is approved.</p>
+                @if ($showReasons)
+                    @php($offerRule = collect($eligibility->checks)->firstWhere('criterion', 'placement_policy'))
+                    @if ($offerRule && $offerRule['actual'] > 0)
+                        <p>{{ $offerRule['message'] }}</p>
+                    @endif
+                @endif
             @elseif ($showReasons && $readiness->status === 'NOT_ELIGIBLE')
                 @foreach ($eligibility->checks as $check)
                     @if ($check['result'] === 'FAIL')

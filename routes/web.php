@@ -326,6 +326,7 @@ Route::middleware(['auth', 'role:tpo'])
         Route::get('/applications', [TpoPageController::class, 'applications'])->name('applications');
         Route::get('/applications/{id}', [TpoPageController::class, 'showApplication'])->whereNumber('id')->name('applications.show');
 
+        Route::get('/placement-policy', [TpoPageController::class, 'placementPolicy'])->name('placement-policy');
         Route::get('/placements', [TpoPageController::class, 'placements'])->name('placements');
         Route::get('/reports', [TpoPageController::class, 'reports'])->name('reports');
 

@@ -20,6 +20,7 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 - [Artisan commands and scheduler](#artisan-commands-and-scheduler)
 - [Project layout](#project-layout)
 - [Routes and API](#routes-and-api)
+  - [Placement policy](#placement-policy)
   - [Interview scheduling](#interview-scheduling)
 - [Data model and guarantees](#data-model-and-guarantees)
 - [Document storage](#document-storage)
@@ -42,6 +43,7 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 - Students can use **Ready to apply** on the drive list to find open opportunities they can submit now. Each drive shows any unmet thresholds, pending reviews and profile actions with links to the appropriate sections.
 - Applications move through stages: `APPLIED → SHORTLISTED → APTITUDE → TECHNICAL → HR → SELECTED → OFFER_RECEIVED → PLACED`, plus `REJECTED` and `WITHDRAWN`. The TPO can change stages one at a time or in bulk for a drive.
 - The TPO can preview and schedule interviews. Students see their next interview on the dashboard and the full upcoming schedule in **My applications**.
+- The TPO can set a university-wide offer limit, designate dream companies and test a proposed CTC increase before applying a rule.
 - Offers become official placements (`OFFERED → PLACED` or `DECLINED`) once the TPO verifies them.
 - Drives past their application deadline are closed automatically by an hourly scheduled command.
 
@@ -248,6 +250,28 @@ The web filter `/student/drives?ready=1` shows only drives with `can_apply=true`
 
 `APPLIED` means an application already exists. Read `my_application_stage` on the list or `my_application.stage` on the detail endpoint for the current stage, including withdrawal. Readiness is a preview. The server checks again on submission.
 
+### Placement policy
+
+Run `php artisan migrate` before serving the update. The initial setting preserves the existing drive rules. Open **TPO → Placements → Placement policy** to change the rule for all graduation batches. **Test a second offer** evaluates the proposed settings against sample CTC values without saving anything or reading student records.
+
+| Mode | Effect |
+|---|---|
+| `DRIVE_ONLY` (default) | No campus-wide cap. Each drive controls whether students with verified placements can apply. |
+| `ONE_OFFER` | One active offer blocks further applications and offers. |
+| `SECOND_OFFER` | A second offer requires a minimum CTC increase or an employer on the dream company list. A third active offer is blocked. |
+
+An active offer is an `OFFERED` or `PLACED` record, including off-campus entries. Declining a pending offer releases that slot. A drive that excludes placed students remains closed to them even if an exception would otherwise apply. Department, academic and profile checks remain in force. Changes preserve existing applications and placement history. Pending offers are checked under the current policy at verification.
+
+- The planner uses the lower end of a drive's CTC range. With a 50% rule, 6.01 LPA requires at least 9.02 LPA. The threshold rounds up to the next 0.01 LPA. The increase requires a positive existing CTC and a known proposed CTC. Dream companies can qualify independently of the package.
+- TPMS compares offers in the order they were recorded. When creating an offer, changing either pending CTC or verifying an offer, TPMS checks the actual packages. A student row lock serializes these writes with final application submissions. A rejected change rolls back before any stage changes, audit entries or notices.
+- Student drive details explain the result. The same check powers the ready-to-apply filter, eligibility lists, summaries and publication notices. The application snapshot records the university rule version when a limit is active.
+
+| TPO endpoint | Purpose |
+|---|---|
+| `GET /api/tpo/placement-policy` | Read the saved settings and `version`. |
+| `PUT /api/tpo/placement-policy` | Replace settings using the current `version` and `mode`. For `SECOND_OFFER`, supply `min_increase_percent` (whole number from 1 to 1000), `dream_company_ids` (distinct active companies), or both. Stale versions return 409. Changes are audited. |
+| `POST /api/tpo/placement-policy/preview` | Send the proposed settings, `company_id`, `current_ctc` and `proposed_ctc` in LPA. Returns `allowed` and `message` for a hypothetical second offer on a drive that accepts placed students. |
+
 ### Interview scheduling
 
 Open **TPO → Drives → Interview schedule** on a published or closed drive. Choose a round, the first start time, a duration of 5–240 minutes and a room or HTTPS meeting link. Select up to 50 candidates in interview order. The planner assigns consecutive slots and checks for conflicts at preview and again on confirmation. Previewing sends no notices and reserves no time.
@@ -268,7 +292,7 @@ Open **TPO → Drives → Interview schedule** on a published or closed drive. C
 
 ## Data model and guarantees
 
-Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `interviews`, `placements`, `reupload_requests`, `audit_logs`, and `notifications`.
+Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `interviews`, `placements`, `placement_policies`, `reupload_requests`, `audit_logs`, and `notifications`.
 
 Rules are enforced in the database, not only in PHP validation:
 

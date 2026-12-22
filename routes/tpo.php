@@ -55,6 +55,11 @@ Route::middleware('role:tpo')->prefix('tpo')->group(function () {
     Route::patch('interviews/{id}', [Tpo\InterviewController::class, 'update'])->whereNumber('id');
     Route::post('interviews/{id}/cancel', [Tpo\InterviewController::class, 'cancel'])->whereNumber('id');
 
+    // campus offer policy
+    Route::get('placement-policy', [Tpo\PlacementPolicyController::class, 'show']);
+    Route::put('placement-policy', [Tpo\PlacementPolicyController::class, 'update']);
+    Route::post('placement-policy/preview', [Tpo\PlacementPolicyController::class, 'preview']);
+
     // official placements
     Route::get('placements', [Tpo\PlacementController::class, 'index']);
     Route::post('placements', [Tpo\PlacementController::class, 'store']);

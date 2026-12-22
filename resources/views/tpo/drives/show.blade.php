@@ -105,7 +105,7 @@
     const FAILED_LABEL = {
       min_cgpa: 'CGPA', min_tenth_percentage: '10th %', min_twelfth_percentage: '12th %', min_diploma_percentage: 'Diploma %',
       max_active_backlogs: 'Active backlogs', max_total_backlogs: 'Total backlogs', department: 'Department', branch: 'Division', graduation_year: 'Batch',
-      placement_opt_out: 'Opted out', already_placed: 'Already placed',
+      placement_opt_out: 'Opted out', already_placed: 'Already placed', placement_policy: 'University offer policy',
     };
     const num = (v) => Number(v).toFixed(2);
     let drive = null;

@@ -568,3 +568,27 @@ a.user:hover .who b{text-decoration:underline;text-underline-offset:2px}
   .plan-actions .btn{height:40px}
   .booking .btn{height:36px}
 }
+
+/* University placement policy */
+.policy-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;align-items:start;overflow-wrap:anywhere}
+.policy-layout .meta{display:block}
+.policy-modes{margin:16px 0}
+.policy-option,.policy-companies label{display:flex;align-items:flex-start;gap:12px;cursor:pointer;padding:12px}
+.policy-option{border:1px solid var(--border);border-radius:4px}
+.policy-option+.policy-option{margin-top:8px}
+.policy-option:has(:checked){background:var(--brand-tint);border-color:var(--brand)}
+.policy-option input,.policy-companies input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--brand)}
+.policy-option .meta{margin-top:3px}
+.policy-layout #exceptions,.policy-footer{border-top:1px solid var(--border-row);padding-top:16px;margin-top:16px}
+.policy-layout #exceptions h2{font-size:16px;margin-bottom:4px}
+.policy-layout #exceptions .field,.policy-layout .notice{margin-top:12px}
+.policy-companies{max-height:168px;overflow:auto;border:1px solid var(--border);border-radius:4px}
+.policy-companies label,.policy-companies p{padding:8px 12px}
+.policy-companies label:hover{background:var(--surface-2)}
+.policy-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.policy-pay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#policy-preview{display:grid;gap:16px;margin-top:16px}
+#policy-preview .notice{margin:0}
+.policy-notes p+p{margin-top:12px}
+@container ct (max-width:820px){.policy-layout{grid-template-columns:minmax(0,1fr)}}
+@container ct (max-width:400px){.policy-pay{grid-template-columns:minmax(0,1fr)}.policy-footer .btn{width:100%}}

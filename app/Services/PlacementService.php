@@ -6,7 +6,6 @@ use App\Enums\ApplicationStage;
 use App\Enums\PlacementStatus;
 use App\Models\Application;
 use App\Models\Placement;
-use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PlacementNotice;
 use Illuminate\Support\Arr;
@@ -24,13 +23,14 @@ class PlacementService
 {
     public const FIELDS = ['role_title', 'ctc_lpa', 'location', 'offer_date', 'joining_date'];
 
-    public function __construct(private ApplicationService $applications, private AuditLogger $audit)
+    public function __construct(private ApplicationService $applications, private AuditLogger $audit, private PlacementPolicyService $policies)
     {
     }
 
     public function recordOffer(User $tpo, Application $application, array $data): Placement
     {
         return DB::transaction(function () use ($tpo, $application, $data) {
+            $this->policies->lockStudent($application->student_id);
             $locked = Application::query()->whereKey($application->id)->lockForUpdate()->with('drive', 'student.user')->firstOrFail();
             abort_unless($locked->stage === ApplicationStage::SELECTED, 409, 'An offer can only be recorded for a SELECTED application.');
             abort_if(Placement::query()->where('application_id', $locked->id)->exists(), 409, 'An offer is already recorded for this application.');
@@ -48,6 +48,7 @@ class PlacementService
                 'status' => PlacementStatus::OFFERED,
             ]);
 
+            $this->policies->validateOffers($locked->student_id, $drive);
             $this->applications->setStageInternal($locked, ApplicationStage::OFFER_RECEIVED, $tpo, 'Offer recorded', 'application.offer_received');
             $this->audit->record('placement.offer_recorded', $placement, $locked->student_id, null, AuditLogger::snapshot($placement), $tpo);
 
@@ -61,9 +62,11 @@ class PlacementService
     public function verify(User $tpo, Placement $placement): Placement
     {
         return DB::transaction(function () use ($tpo, $placement) {
+            $this->policies->lockStudent($placement->student_id);
             $locked = Placement::query()->whereKey($placement->id)->lockForUpdate()->with('student.user')->firstOrFail();
             abort_unless($locked->status === PlacementStatus::OFFERED, 409, 'Only offers awaiting verification can be verified.');
 
+            $this->policies->validateOffers($locked->student_id);
             $locked->forceFill(['status' => PlacementStatus::PLACED, 'verified_by' => $tpo->id, 'verified_at' => now()])->save();
 
             if ($locked->application_id !== null) {
@@ -89,6 +92,7 @@ class PlacementService
         $fields = Arr::only($data, self::FIELDS);
 
         return DB::transaction(function () use ($tpo, $placement, $fields) {
+            $this->policies->lockStudent($placement->student_id);
             $locked = Placement::query()->whereKey($placement->id)->lockForUpdate()->firstOrFail();
             abort_if($locked->status === PlacementStatus::DECLINED, 409, 'A declined offer cannot be edited.');
 
@@ -101,6 +105,9 @@ class PlacementService
 
             $old = Arr::only($locked->attributesToArray(), array_keys($fields));
             $locked->fill($fields)->save();
+            if ($locked->wasChanged('ctc_lpa')) {
+                $this->policies->validateOffers($locked->student_id);
+            }
             $this->audit->record('placement.updated', $locked, $locked->student_id, $old, $fields, $tpo);
 
             return $locked->load('company');
@@ -110,6 +117,7 @@ class PlacementService
     public function decline(User $tpo, Placement $placement, ?string $remarks): Placement
     {
         return DB::transaction(function () use ($tpo, $placement, $remarks) {
+            $this->policies->lockStudent($placement->student_id);
             $locked = Placement::query()->whereKey($placement->id)->lockForUpdate()->with('student.user')->firstOrFail();
             abort_unless($locked->status === PlacementStatus::OFFERED, 409, 'Only unverified offers can be marked declined.');
 
@@ -130,7 +138,7 @@ class PlacementService
     public function createManual(User $tpo, array $data): Placement
     {
         return DB::transaction(function () use ($tpo, $data) {
-            $student = Student::query()->with('user')->findOrFail($data['student_id']);
+            $student = $this->policies->lockStudent($data['student_id'])->load('user');
             $status = PlacementStatus::from($data['status'] ?? PlacementStatus::PLACED->value);
             abort_if($status === PlacementStatus::DECLINED, 422, 'Create the offer as OFFERED or PLACED.');
 
@@ -143,6 +151,7 @@ class PlacementService
                 'verified_at' => $status === PlacementStatus::PLACED ? now() : null,
             ]);
 
+            $this->policies->validateOffers($student->id);
             $this->audit->record('placement.created_manual', $placement, $student->id, null, AuditLogger::snapshot($placement), $tpo);
 
             DB::afterCommit(fn () => $student->user->notify(new PlacementNotice(

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tpo;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\PlacementDrive;
+use App\Models\PlacementPolicy;
 use App\Models\Student;
 use App\Services\EligibilityEngine;
 use App\Support\EligibilityResult;
@@ -99,13 +100,20 @@ class DriveEligibilityController extends Controller
     {
         $drive = PlacementDrive::query()->with(['eligibility', 'branches', 'departments'])->findOrFail($id);
 
+        // Active offers may change between two requests when an offer limit is enabled.
+        $policy = PlacementPolicy::current();
+        if ($policy->mode !== PlacementPolicy::DRIVE_ONLY) {
+            return response()->json(['data' => $this->computeSummary($drive)]);
+        }
+
         // Syncing target departments does not touch updated_at, so the targets are part of the key.
         $cacheKey = sprintf(
-            'tpms:drive:%d:eligibility_summary:%s:%s:%s',
+            'tpms:drive:%d:eligibility_summary:%s:%s:%s:policy:%d',
             $drive->id,
             $drive->updated_at?->timestamp ?? 0,
             $drive->eligibility?->updated_at?->timestamp ?? 0,
-            implode('-', $drive->targetDepartmentIds())
+            implode('-', $drive->targetDepartmentIds()),
+            $policy->version
         );
 
         $data = app()->environment('testing')

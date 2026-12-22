@@ -11,6 +11,7 @@ use App\Models\Company;
 use App\Models\Department;
 use App\Models\Interview;
 use App\Models\PlacementDrive;
+use App\Models\PlacementPolicy;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -97,6 +98,18 @@ class TpoPageController extends Controller
         Application::query()->findOrFail($id);
 
         return view('tpo.applications.show', ['applicationId' => $id]);
+    }
+
+    public function placementPolicy()
+    {
+        $policy = PlacementPolicy::current();
+
+        return view('tpo.placements.policy', [
+            'policy' => $policy,
+            'companies' => Company::query()->where('is_active', true)->orWhereIn('id', $policy->dream_company_ids)
+                ->orderBy('name')->get(['id', 'name', 'is_active']),
+            'modes' => PlacementPolicy::MODES,
+        ]);
     }
 
     public function placements()
