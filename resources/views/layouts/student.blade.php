@@ -15,25 +15,71 @@
     'role' => 'Student',
     'profile' => route('student.profile'),
     'nav' => [
-      ['label' => 'Overview', 'items' => [
-        $nav('student.dashboard'),
-        [...$nav('student.notifications'), $unread],
-      ]],
-      ['label' => 'My profile', 'items' => [
-        $nav('student.profile'), $nav('student.academic'), $nav('student.experience'), $nav('student.documents'),
-      ]],
       ['label' => 'Placements', 'items' => [
-        $nav('student.drives'), $nav('student.applications'),
+        $nav('student.dashboard'), $nav('student.drives'), $nav('student.applications'),
+        ['interviews', 'Interviews', 'calendar', route('student.applications').'#interviews'],
+        ['saved', 'Saved drives', 'bookmark', route('student.dashboard', ['tab' => 'saved']).'#placement-drives'],
+      ]],
+      ['label' => 'Student record', 'items' => [
+        $nav('student.profile'), $nav('student.academic'), $nav('student.experience'), $nav('student.documents'),
+        [...$nav('student.notifications'), $unread],
       ]],
     ],
   ];
 @endphp
+@push('styles')
+<link rel="stylesheet" href="{{ asset('student-ui/portal.css') }}">
+@endpush
+@section('portal-brand')
+  <img class="portal-logo" src="{{ asset('student-ui/sanjivani-university.png') }}" alt="Sanjivani University">
+  <span class="student-crumb">Student portal <span>/</span> <strong>@yield('title', 'Dashboard')</strong></span>
+@endsection
+@push('sidebar-top')
+  <a class="university" href="{{ route('student.dashboard') }}">
+    <img class="portal-logo" src="{{ asset('student-ui/sanjivani-university.png') }}" alt="Sanjivani University">
+  </a>
+@endpush
+@push('sidebar-bottom')
+  @isset($completeness)
+    <a class="profile-progress" href="{{ route('student.dashboard') }}#readiness">
+      <strong>{!! U::icon($completeness['can_apply'] ? 'shortlist' : 'info', 'sm') !!} {{ $completeness['can_apply'] ? 'Ready to apply' : 'Profile readiness' }}</strong>
+      <span class="profile-meter" aria-hidden="true">
+        @foreach (U::sections($completeness) as $section)
+          <i @class(['complete' => $section['status'] === 'COMPLETE'])></i>
+        @endforeach
+      </span>
+      {{ U::sectionsDone($completeness) }} of 7 sections complete
+    </a>
+  @endisset
+@endpush
 @push('topbar')
+<button class="portal-search" type="button" aria-label="Search portal" aria-haspopup="dialog">
+  {!! U::icon('search', 'sm') !!} <span>Search portal</span><kbd>Ctrl K</kbd>
+</button>
 <a class="icon-btn" href="{{ route('student.notifications') }}" aria-label="Notifications, {{ $unread }} unread">
   {!! U::icon('bell') !!}@if ($unread)<span class="count">{{ $unread }}</span>@endif
 </a>
 @endpush
 @push('portal-scripts')
+<dialog class="student-search" aria-labelledby="student-search-title">
+  <div class="card-h">
+    <h2 id="student-search-title">Search portal</h2>
+    <form method="dialog"><button class="icon-btn" aria-label="Close search">{!! U::icon('x') !!}</button></form>
+  </div>
+  <form method="get" action="{{ route('student.dashboard') }}#placement-drives">
+    <input type="hidden" name="tab" value="all">
+    <input type="search" name="q" aria-label="Company, role, location or page" placeholder="Company, role, location or page" maxlength="100" autofocus>
+    <button type="submit" class="btn btn-primary">Search drives</button>
+  </form>
+  <nav aria-label="Portal shortcuts">
+    @foreach ($portal['nav'] as $group)
+      @foreach ($group['items'] as $item)
+        <a href="{{ $item[3] }}">{!! U::icon($item[2], 'sm') !!}{{ $item[1] }}</a>
+      @endforeach
+    @endforeach
+  </nav>
+</dialog>
+<script src="{{ asset('student-ui/portal.js') }}" defer></script>
 <script>
   window.TPMS = {
     urls: {

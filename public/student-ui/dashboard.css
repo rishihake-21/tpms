@@ -1,0 +1,147 @@
+/* Local dashboard components, laid out against the content width of the shared shell. */
+.student-overview{--inset:23px;overflow-wrap:anywhere;margin-bottom:var(--gap)}
+.student-overview a{text-decoration:none}
+.student-overview a:not(.btn):hover{text-decoration:underline;text-underline-offset:3px}
+.student-overview .icon{vertical-align:middle}
+.welcome{position:relative;display:flex;align-items:center;min-height:clamp(158px,12.2vw,194px);padding:24px 2.5%;isolation:isolate;overflow:hidden;border-radius:12px 12px 0 0;border:1px solid var(--border);border-bottom:0;background:#f0f5fc}
+.welcome-copy{max-width:53%}
+.campus{position:absolute;inset:0 0 0 auto;z-index:-1;overflow:hidden;pointer-events:none;width:61%;background:linear-gradient(180deg,#d4e5f6,#fff 64%);mask-image:linear-gradient(90deg,transparent 1%,#0002 13%,#000c 40%,#000 59%)}
+.grounds{position:absolute;bottom:0;width:100%;height:100%;object-fit:cover;object-position:50% 49%;mask-image:linear-gradient(180deg,transparent,#0002 15%,#000 88%);opacity:.93}
+.building{position:absolute;bottom:-2%;height:98%;width:auto;right:3%;mask-image:url("sanjivani-building-mask.png"),linear-gradient(90deg,transparent,#000 16%,#000 92%,transparent);mask-size:100% 100%;mask-mode:luminance,alpha;mask-composite:intersect}
+.welcome .date{display:flex;align-items:center;gap:8px;color:#51647c;font-size:.875rem}
+.welcome h1{font:400 clamp(2rem,2.55vw,2.58rem)/1.24 Lora,Georgia,serif;letter-spacing:-.044em;color:#162f50;-webkit-text-stroke:.6px;margin:8px 0 7px}
+.program{font-size:.925rem;color:#475c75}.cohort{white-space:nowrap}.program b{padding:0 4px;color:#8595a8}
+.overview-stats,.panel{border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:0 2px 4px #19385d04;min-width:0}
+.overview-stats{border-radius:0 0 12px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:21px 0}
+.overview-stats a{display:flex;align-items:center;gap:14px;padding:0 10%;font-size:.9rem;color:var(--text-muted)}
+.overview-stats a+a{border-left:1px solid var(--border)}
+.overview-stats i,.company-mark{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:10px;color:var(--brand);background:var(--brand-tint)}
+.overview-stats a:nth-child(2) i{color:#695a9d;background:#f1effb}
+.overview-stats a:nth-child(3) i{color:#25755d;background:#e6f4ef}
+.overview-stats a:nth-child(4) i{color:#996128;background:#fbf2e7}
+.overview-stats b{font-size:1.69rem;color:var(--text);letter-spacing:-.04em;line-height:1.09;display:block;margin-top:3px}
+.readiness-link{display:flex;align-items:center;gap:9px;color:#77490d;margin-top:16px}
+.overview-columns{display:grid;grid-template-columns:minmax(0,1.94fr) minmax(315px,1fr);gap:var(--gap);margin-top:var(--gap)}
+.overview-columns .stack{min-width:0;gap:var(--gap)}
+.student-overview .heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:21px var(--inset) 15px}
+.student-overview h2{font-size:1.12rem;line-height:1.4;letter-spacing:-.03em}
+.student-overview .heading a,.slot-time{font-weight:500;-webkit-text-stroke:.2px}
+.panel-empty,.listing-pages{padding:20px var(--inset);color:var(--text-muted)}
+.listing-nav,.listing-nav a,.listing-nav button,.listing-pages{display:flex;align-items:center}
+.listing-nav,.listing-pages{gap:20px;padding:0 var(--inset);border-bottom:1px solid var(--border)}
+.listing-nav a{gap:6px;color:var(--text-muted);height:45px;font-size:.91rem;position:relative}
+.listing-nav a[aria-current]{color:var(--link);-webkit-text-stroke:.35px}
+.listing-nav a[aria-current]::after{content:"";position:absolute;background:currentColor;bottom:-1px;left:0;right:0;height:2px}
+.listing-nav small{font-size:.81rem}
+.listing-nav button{margin:0 0 6px auto;background:white;gap:7px;color:#42566e;border:1px solid var(--border);border-radius:6px;padding:6px 11px;cursor:pointer}
+.listing-nav button:hover,.listing-nav button[aria-expanded=true]{color:var(--brand);background:var(--brand-tint)}
+.listing-pages{justify-content:center;border-top:1px solid var(--border);border-bottom:none;padding-block:14px}
+#listing-filters{padding:15px var(--inset);display:flex;flex-wrap:wrap;align-items:end;gap:12px;border-bottom:1px solid var(--border)}
+#listing-filters label{display:grid;gap:4px;font-size:13px;min-width:0;flex:1 1 130px}
+#listing-filters a{align-self:flex-end;padding:8px}
+.opportunities{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.opportunities :is(td,th){text-align:left;padding:0 10px 0 0}
+.opportunities th{height:39px;color:#54657b;background:#f8fafd;font-size:.8125rem;font-weight:500}
+.opportunities :is(td,th):first-child{width:46%;padding-left:var(--inset)}
+.opportunities :is(td,th):last-child{width:53px;text-align:center;padding-right:12px}
+.opportunities td{font-size:.89rem;line-height:1.4;border-top:1px solid var(--border-row);height:74px;padding-block:10px}
+.opportunities tbody tr:hover,.application-row:hover,.update-row:hover{background:#f8fafd}
+.company{display:flex;align-items:center;gap:13px;line-height:1.35;min-width:0}
+.company strong{font-size:.97rem;color:var(--text);letter-spacing:-.025em}
+.company-mark{height:35px;width:35px;font-size:1rem;font-weight:700;border-radius:8px}
+.company small,.opportunities td small,.update-row small{display:block;font-size:.83rem;color:var(--text-muted);margin-top:4px;font-weight:400}
+.listing-status{margin-left:48px}
+.due-today{color:#9f4b18}
+.application-row,.update-row{display:flex;align-items:center;gap:12px;margin:0 var(--inset);padding:16px 0;border-top:1px solid var(--border-row)}
+.application-row{justify-content:space-between}
+.application-row>span:last-child{max-width:40%;text-align:right}
+.update-row{align-items:flex-start;color:var(--text)}
+.update-row .icon{margin-top:3px;color:var(--brand)}
+.update-row .unread{-webkit-text-stroke:.24px}
+.update-row:first-of-type{padding-top:0;border:none}
+.schedule{padding:0 var(--inset) 21px}
+.schedule .heading{padding-inline:0}
+.schedule .heading a{display:grid;place-items:center;width:34px;margin:-5px -8px -5px 0;height:33px}
+.month{display:flex;align-items:center;margin-right:-6px}
+.month strong{margin-right:auto;font-weight:500;font-size:.94rem;-webkit-text-stroke:.2px}
+.month a{display:grid;place-items:center;width:32px;height:32px;color:var(--text)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px -4px 0}
+.days a{display:flex;flex-direction:column;align-items:center;border-radius:7px;height:69px;gap:3px;font-size:.8125rem;color:var(--text-muted);padding-top:8px}
+.days b{font-size:.96rem;font-weight:500;color:var(--text)}
+.days a[aria-current]{background:var(--brand);color:white}
+.days a[aria-current] b{color:inherit}
+.days a:not([aria-current]):hover,.month a:hover{background:var(--brand-tint)}
+.days .booked::after{content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
+.slot{border-top:1px solid var(--border);padding-top:18px;margin-top:17px}
+.slot-time{font-size:.9rem;color:var(--brand)}
+.slot h3{font-size:1rem;margin:6px 0 3px;letter-spacing:-.02em}
+.slot h3 span{font-size:.93rem;font-weight:400}
+.slot .btn{width:100%;margin-top:17px;height:41px;font-size:14px;font-weight:500}
+.slot p+a:not(.btn){display:block;margin-top:10px}
+@container ct (max-width:1010px){
+  .student-overview{--inset:17px}
+  .overview-stats a{padding:0 14px;gap:10px;font-size:.875rem}
+  .overview-stats i{width:34px;height:34px}
+  .listing-nav{gap:14px}
+  .listing-nav button span{display:none}
+  .company{gap:9px}
+  .company-mark{width:30px;height:30px}
+  .listing-status{margin-left:39px}
+  .cohort{display:block}
+  .cohort b{display:none}
+  .campus{width:55%}
+}
+@container ct (max-width:905px){
+  .overview-columns{grid-template-columns:minmax(0,1fr)}
+  .overview-columns .stack{display:contents}
+  .schedule{order:-1}
+  .overview-stats a{padding:0 8px;justify-content:center;font-size:.81rem}
+  .overview-stats i{display:none}
+}
+@container ct (max-width:650px){
+  .student-overview{--inset:16px}
+  .welcome{min-height:174px;padding:15px 16px 26px;align-items:flex-start}
+  .welcome-copy{width:100%;max-width:100%}
+  .welcome h1{font-size:clamp(1.6rem,6.7vw,2.06rem);margin:6px 0 7px}
+  .program{font-size:.84rem;max-width:65%;line-height:1.53}
+  .welcome .date{font-size:.82rem}
+  .campus{width:75%;height:100%;mask-image:linear-gradient(100deg,transparent 14%,#0001 37%,#000 62%)}
+  .grounds{object-position:40% 52%;mask-image:linear-gradient(180deg,transparent 45%,#0002 62%,#000 98%)}
+  .building{height:auto;width:min(58%,177px);right:max(-15px,-5%)}
+  .overview-stats{grid-template-columns:1fr 1fr;padding:4px 14px}
+  .overview-stats a{justify-content:flex-start;padding:13px 0;gap:7px}
+  .overview-stats a+a{border-left:none}
+  .overview-stats a:nth-child(even){padding-left:8px}
+  .overview-stats a:nth-child(n+3){border-top:1px solid var(--border-row)}
+  .overview-stats b{font-size:1.32rem}
+  .overview-stats i{display:grid;width:30px;height:30px}
+  .overview-stats .icon{width:17px;height:17px}
+  .student-overview .heading{padding-block:17px 12px}
+  .student-overview h2{font-size:1.025rem}
+  .schedule{padding-bottom:16px}
+  .days{margin-top:7px}
+  .days a{height:60px;gap:1px;padding-top:6px}
+  .slot{margin-top:13px;padding-top:13px}
+  .listing-nav{gap:13px}
+  .listing-nav a{font-size:.86rem;gap:4px}
+  .listing-nav button{border:0;padding:8px}
+  .opportunities,.opportunities tbody{display:block}
+  .opportunities thead{display:none}
+  .opportunities tr{display:grid;grid-template-columns:auto 1fr 32px;align-items:center;gap:7px 9px;padding:14px 12px 14px var(--inset);border-top:1px solid var(--border-row)}
+  .opportunities tr:first-child{border-top:none}
+  .opportunities tr td:nth-child(n){display:block;padding:0;width:auto;height:auto;border:none;font-size:.835rem}
+  .opportunities td:first-child{grid-column:1/3;grid-row:1}
+  .opportunities td:last-child{grid-column:3;grid-row:1}
+  .opportunities td:nth-child(2){grid-row:2;margin-left:39px}
+  .opportunities td:nth-child(3){grid-row:2;grid-column:2/4;color:var(--text-muted)}
+  .opportunities td:nth-child(3)::before{content:"· ";padding-right:3px}
+  .opportunities td time small{display:inline}
+  .application-row{flex-wrap:wrap;gap:7px}
+  .application-row>span:last-child{margin-left:39px;max-width:none;text-align:left}
+}
+@container ct (max-width:365px){
+  .overview-stats i,.listing-nav small{display:none}
+  .listing-nav{gap:10px}
+  .student-overview .heading{gap:6px;font-size:.81rem}
+  .opportunities td:nth-child(2){margin-left:0}
+}

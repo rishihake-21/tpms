@@ -30,7 +30,7 @@
   $badgeLabel = $n['decision'] ?? ($kindLabels[$kind] ?? ($kind ? ucwords(str_replace('_', ' ', $kind)) : 'Update'));
   $badgeVariant = $kindVariants[$kind] ?? 'neutral';
 @endphp
-<div @class(['li', 'interview-note' => !empty($n['interview_id'])])>
+<div id="notice-{{ $n['id'] }}" @class(['li', 'interview-note' => !empty($n['interview_id'])])>
   <div class="l">
     <div class="t{{ ! ($n['read'] ?? true) ? ' unread' : '' }}">{{ $title }}</div>
     @if ($body !== null && $body !== '')

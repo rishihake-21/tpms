@@ -1,4 +1,4 @@
-<div class="booking student-booking">
+<div id="interview-{{ $slot->id }}" class="booking student-booking">
     <div>
         <strong>{{ $slot->timeLabel() }}</strong>
         <p class="meta">{{ config('tpms.timezone') }} · {{ \App\Models\Interview::ROUNDS[$slot->round] }} interview</p>

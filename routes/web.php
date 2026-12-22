@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\DocumentDownloadController;
 use App\Http\Controllers\Web\AuthPageController;
 use App\Http\Controllers\Web\CoordinatorPageController;
+use App\Http\Controllers\Web\SavedDriveController;
 use App\Http\Controllers\Web\StudentPageController;
 use App\Http\Controllers\Web\TpoPageController;
 use App\Http\Controllers\Web\AdminPageController;
@@ -192,6 +193,9 @@ Route::middleware(['auth', 'role:student'])
         */
 
         Route::prefix('x')->name('x.')->group(function () {
+
+            Route::post('saved-drives/{drive}', [SavedDriveController::class, 'store'])->whereNumber('drive')->name('saved.store');
+            Route::delete('saved-drives/{drive}', [SavedDriveController::class, 'destroy'])->whereNumber('drive')->name('saved.destroy');
 
             Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
 

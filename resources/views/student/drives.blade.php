@@ -81,13 +81,16 @@
                                 <span class="meta">Deadline not set</span>
                             @endif
                         </div>
-                        @if ($item->canApply())
-                            <a href="{{ route('student.drives.apply', $drive) }}" class="btn btn-primary">Review &amp; apply</a>
-                        @elseif ($item->application)
-                            <a href="{{ route('student.applications') }}" class="btn btn-secondary">My applications</a>
-                        @else
-                            <a href="{{ route('student.drives.show', $drive) }}" class="btn btn-secondary">View drive</a>
-                        @endif
+                        <div class="drive-controls">
+                            @if ($item->canApply())
+                                <a href="{{ route('student.drives.apply', $drive) }}" class="btn btn-primary">Review &amp; apply</a>
+                            @elseif ($item->application)
+                                <a href="{{ route('student.applications') }}" class="btn btn-secondary">My applications</a>
+                            @else
+                                <a href="{{ route('student.drives.show', $drive) }}" class="btn btn-secondary">View drive</a>
+                            @endif
+                            @include('student.partials.bookmark')
+                        </div>
                     </li>
                 @endforeach
             </ul>

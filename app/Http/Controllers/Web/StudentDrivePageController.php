@@ -22,6 +22,7 @@ class StudentDrivePageController extends Controller
 
         return view('student.drives', [
             'student' => $student,
+            'savedIds' => array_flip($student->savedDriveIds()),
             'drives' => $readyOnly ? $ready : $all,
             'readyOnly' => $readyOnly,
             'readyCount' => $ready->count(),

@@ -223,6 +223,16 @@ tests/                    Feature tests for each module
 
 The student portal and JSON API use the same drive visibility and readiness checks.
 
+### Student dashboard
+
+Open `/student/dashboard` after signing in as a student. The **Eligible** list contains drives that pass the live application checks. **Shortlisted** counts active recruitment stages, including aptitude, technical and HR rounds. The calendar opens on the next interview in the configured campus timezone. **Ctrl K** or **Command K** opens page shortcuts and drive search.
+
+Bookmarks belong to the signed-in student and appear only while the drive is published and targeted to that student. Saving a drive does not submit an application. Students still review eligibility and consent on the application page.
+
+Run `php artisan migrate` on an existing installation to create the saved drives table and apply pending migrations. Ship `public/student-ui/` with the application. The dashboard uses local Inter and Lora fonts with their licenses, the [university wordmark](https://sanjivani.edu.in/web-assets/img/college-logo.png), and campus artwork from the [January 2026 Sanjivani Times cover](https://sanjivani.edu.in/uploads/copy-1793686663-ISSUE-2---VOL-1---Newsletter-JAN-26.pdf). The company initials come from placement records.
+
+### Endpoints
+
 - **Web (session + CSRF):** pages live under `/student`, `/coordinator`, `/tpo`, and `/admin`. Student profile writes use routes such as `POST /student/x/academic-records`. Drive applications use the authenticated API.
 - **API (`/api`, Sanctum):**
 

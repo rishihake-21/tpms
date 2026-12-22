@@ -23,12 +23,18 @@ class StudentDriveService
         private ProfileCompletenessService $completeness,
     ) {}
 
+    /** Single visibility boundary for listings and bookmarks. */
+    public function publishedQuery(Student $student): Builder
+    {
+        return PlacementDrive::query()
+            ->where('status', DriveStatus::PUBLISHED->value)
+            ->where(fn (Builder $query) => $this->targeted($query, $student));
+    }
+
     /** @return Collection<int, DriveReadiness> */
     public function publishedFor(Student $student, bool $openOnly = false): Collection
     {
-        $drives = PlacementDrive::query()
-            ->where('status', DriveStatus::PUBLISHED->value)
-            ->where(fn (Builder $query) => $this->targeted($query, $student))
+        $drives = $this->publishedQuery($student)
             ->when($openOnly, fn (Builder $query) => $query->where('application_deadline', '>', now()))
             ->with(self::RELATIONS)
             ->orderBy('application_deadline')->orderBy('id')->get();
