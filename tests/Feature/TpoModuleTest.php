@@ -369,6 +369,8 @@ class TpoModuleTest extends TestCase
         Sanctum::actingAs($this->tpo);
         $this->postJson("/api/tpo/placements/$placementId/verify")->assertOk()->assertJsonPath('data.status', 'PLACED');
         $this->assertSame('PLACED', Application::findOrFail($appId)->stage->value);
+        $this->postJson("/api/tpo/drives/{$drive->id}/cancel", ['reason' => 'Company postponed hiring'])->assertStatus(409);
+        $this->assertSame('PUBLISHED', $drive->fresh()->status->value);
         $this->patchJson("/api/tpo/placements/$placementId", ['ctc_lpa' => 99])->assertStatus(422);               // verified record is frozen
         $this->patchJson("/api/tpo/placements/$placementId", ['joining_date' => now()->addMonths(3)->toDateString()])->assertOk();
 
