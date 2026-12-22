@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\DocumentDownloadController;
 use App\Http\Controllers\Web\AuthPageController;
 use App\Http\Controllers\Web\CoordinatorPageController;
+use App\Http\Controllers\Web\SavedDriveController;
 use App\Http\Controllers\Web\StudentPageController;
 use App\Http\Controllers\Web\TpoPageController;
 use App\Http\Controllers\Web\AdminPageController;
@@ -14,7 +15,7 @@ use App\Http\Controllers\Student\DocumentController;
 use App\Http\Controllers\Student\ExperienceController;
 use App\Http\Controllers\Student\NotificationController;
 use App\Http\Controllers\Student\ProfileController;
-use App\Services\ProfileCompletenessService;
+use App\Http\Controllers\Web\StudentDrivePageController;
 
 
 /*
@@ -193,6 +194,9 @@ Route::middleware(['auth', 'role:student'])
 
         Route::prefix('x')->name('x.')->group(function () {
 
+            Route::post('saved-drives/{drive}', [SavedDriveController::class, 'store'])->whereNumber('drive')->name('saved.store');
+            Route::delete('saved-drives/{drive}', [SavedDriveController::class, 'destroy'])->whereNumber('drive')->name('saved.destroy');
+
             Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
 
             Route::post('academic-records', [AcademicRecordController::class, 'store'])->name('academic.store');
@@ -220,134 +224,9 @@ Route::middleware(['auth', 'role:student'])
         |--------------------------------------------------------------------------
         */
 
-        Route::get('/drives', function (Request $request) {
-
-            $student = $request->user()->student;
-            $student->load(['division', 'branch']);
-
-            $drives = \App\Models\PlacementDrive::query()
-                ->with(['company:id,name', 'eligibility', 'branches', 'departments.program'])
-                ->where('status', \App\Enums\DriveStatus::PUBLISHED)
-                ->where('graduation_year', $student->graduation_year)
-                ->where(function ($target) use ($student) {
-                    $target->whereHas('departments', fn ($department) => $department->where('departments.id', $student->department_id))
-                        ->orWhere(function ($legacy) use ($student) {
-                            $legacy->whereDoesntHave('departments')
-                                ->whereHas('branches', function ($branch) use ($student) {
-                                    $branch->where('branches.department_id', $student->department_id);
-                                });
-                        });
-                })
-                ->orderByDesc('created_at')
-                ->get();
-
-            return view('student.drives', [
-                'active' => 'student.drives',
-                'user' => $request->user(),
-                'student' => $student,
-                'drives' => $drives,
-            ]);
-
-        })->name('drives');
-
-
-        Route::get('/drives/{drive}', function (Request $request, \App\Models\PlacementDrive $drive) {
-
-            $student = $request->user()->student;
-            $student->load(['department.program', 'division', 'branch']);
-
-            // Mirror the API detail endpoint: students may inspect published/closed drives
-            // targeted to their department, or drives they already applied to for history.
-            $drive = \App\Models\PlacementDrive::query()
-                ->whereIn('status', [\App\Enums\DriveStatus::PUBLISHED->value, \App\Enums\DriveStatus::CLOSED->value])
-                ->where(function ($visible) use ($student) {
-                    $visible->where(function ($target) use ($student) {
-                        $target->where('graduation_year', $student->graduation_year)
-                            ->where(function ($scope) use ($student) {
-                                $scope->whereHas('departments', fn ($department) => $department->where('departments.id', $student->department_id))
-                                    ->orWhere(function ($legacy) use ($student) {
-                                        $legacy->whereDoesntHave('departments')
-                                            ->whereHas('branches', function ($branch) use ($student) {
-                                                $branch->where('branches.department_id', $student->department_id);
-                                            });
-                                    });
-                            });
-                    })->orWhereHas('applications', fn ($application) => $application->where('student_id', $student->id));
-                })
-                ->with(['branches.department', 'company', 'eligibility', 'departments.program', 'departments.divisions'])
-                ->findOrFail($drive->id);
-
-            $engine = app(\App\Services\EligibilityEngine::class);
-            $eligibility = $engine->evaluate($student, $drive);
-
-            return view('student.drive-show', [
-                'active' => 'student.drives',
-                'user' => $request->user(),
-                'student' => $student,
-                'drive' => $drive,
-                'isEligible' => $eligibility->isEligible(),
-                'hasApplied' => $student->applications()
-                    ->where('drive_id', $drive->id)
-                    ->exists(),
-            ]);
-
-        })->name('drives.show');
-
-
-        Route::get('/drives/{drive}/apply', function (Request $request, \App\Models\PlacementDrive $drive) {
-
-            $student = $request->user()->student;
-            $student->load(['department.program', 'division', 'branch']);
-
-            // Mirror /student/drives/{drive}: only published/closed drives targeted to this student's
-            // department and batch (or drives the student already applied to) may be viewed.
-            $drive = \App\Models\PlacementDrive::query()
-                ->whereIn('status', [\App\Enums\DriveStatus::PUBLISHED->value, \App\Enums\DriveStatus::CLOSED->value])
-                ->where(function ($visible) use ($student) {
-                    $visible->where(function ($target) use ($student) {
-                        $target->where('graduation_year', $student->graduation_year)
-                            ->where(function ($scope) use ($student) {
-                                $scope->whereHas('departments', fn ($department) => $department->where('departments.id', $student->department_id))
-                                    ->orWhere(function ($legacy) use ($student) {
-                                        $legacy->whereDoesntHave('departments')
-                                            ->whereHas('branches', function ($branch) use ($student) {
-                                                $branch->where('branches.department_id', $student->department_id);
-                                            });
-                                    });
-                            });
-                    })->orWhereHas('applications', fn ($application) => $application->where('student_id', $student->id));
-                })
-                ->with(['company', 'eligibility', 'branches', 'departments.program'])
-                ->findOrFail($drive->id);
-
-            $engine = app(\App\Services\EligibilityEngine::class);
-            $eligibility = $engine->evaluate($student, $drive);
-
-            $application = $student->applications()
-                ->where('drive_id', $drive->id)
-                ->first();
-            $hasApplied = $application !== null;
-
-            // Get primary resume
-            $resume = $student->documents()
-                ->where('document_type', 'RESUME')
-                ->where('is_primary', true)
-                ->where('status', '<>', \App\Enums\DocumentStatus::SUPERSEDED->value)
-                ->first();
-
-            return view('student.drive-apply', [
-                'active' => 'student.drives',
-                'user' => $request->user(),
-                'student' => $student,
-                'drive' => $drive,
-                'eligibility' => $eligibility,
-                'hasApplied' => $hasApplied,
-                'application' => $application,
-                'resume' => $resume,
-            ]);
-
-        })->name('drives.apply');
-
+        Route::get('/drives', [StudentDrivePageController::class, 'index'])->name('drives');
+        Route::get('/drives/{drive}', [StudentDrivePageController::class, 'show'])->whereNumber('drive')->name('drives.show');
+        Route::get('/drives/{drive}/apply', [StudentDrivePageController::class, 'review'])->whereNumber('drive')->name('drives.apply');
 
         /*
         |--------------------------------------------------------------------------
@@ -364,6 +243,7 @@ Route::middleware(['auth', 'role:student'])
                 'user' => $request->user(),
                 'student' => $student,
                 'applications' => $student->applications()->with(['drive.company', 'history'])->latest()->get(),
+                'interviews' => $student->upcomingInterviews()->get(),
             ]);
 
         })->name('applications');
@@ -445,10 +325,12 @@ Route::middleware(['auth', 'role:tpo'])
         Route::get('/drives/create', [TpoPageController::class, 'createDrive'])->name('drives.create');
         Route::get('/drives/{id}', [TpoPageController::class, 'showDrive'])->whereNumber('id')->name('drives.show');
         Route::get('/drives/{id}/edit', [TpoPageController::class, 'editDrive'])->whereNumber('id')->name('drives.edit');
+        Route::get('/drives/{id}/interviews', [TpoPageController::class, 'interviews'])->whereNumber('id')->name('drives.interviews');
 
         Route::get('/applications', [TpoPageController::class, 'applications'])->name('applications');
         Route::get('/applications/{id}', [TpoPageController::class, 'showApplication'])->whereNumber('id')->name('applications.show');
 
+        Route::get('/placement-policy', [TpoPageController::class, 'placementPolicy'])->name('placement-policy');
         Route::get('/placements', [TpoPageController::class, 'placements'])->name('placements');
         Route::get('/reports', [TpoPageController::class, 'reports'])->name('reports');
 

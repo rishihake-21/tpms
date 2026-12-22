@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\PresentsStudentDetail;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DocumentResource;
 use App\Models\Student;
+use App\Services\Student\StudentDashboard;
 use App\Services\Student\StudentDocumentService;
 use App\Services\Student\StudentNotificationService;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class StudentPageController extends Controller
     ) {
     }
 
-    public function dashboard(Request $request): View
+    public function dashboard(Request $request, StudentDashboard $dashboard): View
     {
         $student = $this->currentStudent($request);
 
@@ -42,8 +43,8 @@ class StudentPageController extends Controller
 
         return view('student.dashboard', $this->context($request, 'student.dashboard', [
             'documents' => array_slice(array_values($documents), 0, 5),
-            'notifications' => array_slice($this->loadNotifications($request), 0, 5),
-        ]));
+            'notifications' => $this->notifications->recent($request->user(), 4),
+        ] + $dashboard->forStudent($student, $request)));
     }
 
     public function profile(Request $request): View

@@ -6,6 +6,9 @@
   $reasonLine = U::reasonLine($n);
   $kind = $n['kind'] ?? null;
   $kindLabels = [
+      'interview_scheduled' => 'Interview',
+      'interview_rescheduled' => 'Time or venue changed',
+      'interview_cancelled' => 'Cancelled',
       'drive_published' => 'New drive',
       'drive_cancelled' => 'Drive cancelled',
       'stage_changed' => 'Stage updated',
@@ -14,6 +17,9 @@
       'placed' => 'Placed',
   ];
   $kindVariants = [
+      'interview_scheduled' => 'ok',
+      'interview_rescheduled' => 'wait',
+      'interview_cancelled' => 'no',
       'drive_published' => 'ok',
       'drive_cancelled' => 'no',
       'stage_changed' => 'wait',
@@ -24,7 +30,7 @@
   $badgeLabel = $n['decision'] ?? ($kindLabels[$kind] ?? ($kind ? ucwords(str_replace('_', ' ', $kind)) : 'Update'));
   $badgeVariant = $kindVariants[$kind] ?? 'neutral';
 @endphp
-<div class="li">
+<div id="notice-{{ $n['id'] }}" @class(['li', 'interview-note' => !empty($n['interview_id'])])>
   <div class="l">
     <div class="t{{ ! ($n['read'] ?? true) ? ' unread' : '' }}">{{ $title }}</div>
     @if ($body !== null && $body !== '')
@@ -32,6 +38,9 @@
     @endif
     @if ($reasonLine !== '' && $reasonLine !== $body)
       <div class="meta">{{ $reasonLine }}</div>
+    @endif
+    @if (!empty($n['interview_id']))
+      <a class="linkbtn" href="{{ route('student.applications') }}#interviews">Check current schedule →</a>
     @endif
     <div class="meta">{{ U::dateTime($n['created_at'] ?? null) }}</div>
   </div>

@@ -36,7 +36,7 @@ class ApplicationController extends Controller
         ]);
 
         $applications = Application::query()
-            ->with(['student:id,university_id,full_name,branch_id,department_id,division_id', 'student.branch:id,code', 'student.division:id,code,name', 'drive:id,title,company_id', 'drive.company:id,name'])
+            ->with(['student:id,university_id,full_name,branch_id,department_id,division_id', 'student.branch:id,code', 'student.division:id,code,name', 'drive:id,title,company_id,status', 'drive.company:id,name'])
             ->when($request->filled('drive_id'), fn ($q) => $q->where('drive_id', $request->integer('drive_id')))
             ->when($request->filled('company_id'), fn ($q) => $q->whereHas('drive', fn ($d) => $d->where('company_id', $request->integer('company_id'))))
             ->when($request->filled('stage'), fn ($q) => $q->where('stage', $request->string('stage')->toString()))
@@ -107,7 +107,7 @@ class ApplicationController extends Controller
                 'branch' => $a->student->division?->code ?? $a->student->branch?->code,
             ],
             'company' => $a->drive->company?->name,
-            'drive' => ['id' => $a->drive->id, 'title' => $a->drive->title],
+            'drive' => ['id' => $a->drive->id, 'title' => $a->drive->title, 'status' => $a->drive->status->value],
             'stage' => $a->stage->value,
             'applied_at' => $a->applied_at,
             'stage_updated_at' => $a->stage_updated_at,

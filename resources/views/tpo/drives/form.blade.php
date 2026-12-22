@@ -38,7 +38,7 @@
         <x-ui.field name="application_deadline" label="Application deadline" type="datetime-local"
           hint="India time. Applications close automatically after this." />
         <x-ui.checkbox name="allow_placed_students" label="Allow students who are already placed to apply"
-          hint="Off by default: a placed student cannot apply to further drives." />
+          hint="The university offer policy still applies. Leave this off to exclude all verified placements." />
       </div>
     </x-ui.card>
 

@@ -27,9 +27,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', $portal['label']) &middot; {{ $brand }}</title>
+  @if ($portal['key'] !== 'student')
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+  @endif
   <link rel="stylesheet" href="{{ asset('css/tpms-portal.css') }}">
   @stack('styles')
   <script>
@@ -51,7 +53,11 @@
       <button type="button" class="icon-btn" data-nav-toggle aria-label="Collapse sidebar" aria-expanded="true">
         <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
       </button>
-      <span class="wordmark">{{ $brand }}</span>
+      @hasSection('portal-brand')
+        @yield('portal-brand')
+      @else
+        <span class="wordmark">{{ $brand }}</span>
+      @endif
     </div>
     <div class="tb-r">
       @stack('topbar')
@@ -72,6 +78,7 @@
 
   <div class="body">
     <nav class="sidebar" aria-label="{{ $portal['label'] }} navigation">
+      @stack('sidebar-top')
       @foreach ($portal['nav'] as $group)
         @if (! empty($group['label']))<div class="nav-h">{{ $group['label'] }}</div>@endif
         @foreach ($group['items'] as $item)
@@ -86,6 +93,7 @@
       @endforeach
 
       <div class="nav-gap"></div>
+      @stack('sidebar-bottom')
       <div class="nav-sep"></div>
       <form method="POST" action="{{ route('logout') }}" class="nav-form">
         @csrf

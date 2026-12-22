@@ -27,6 +27,8 @@ class ApplicationService
         private VerifiedAcademicProfileService $academics,
         private ProfileCompletenessService $completeness,
         private AuditLogger $audit,
+        private InterviewService $interviews,
+        private PlacementPolicyService $policies,
     ) {
     }
 
@@ -34,13 +36,12 @@ class ApplicationService
 
     public function apply(Student $student, PlacementDrive $drive, User $actor): Application
     {
-        $drive->loadMissing(['company', 'eligibility', 'branches', 'departments']);
+        $drive->loadMissing('company');
         $student->loadMissing(['department.program', 'division']);
 
-
-        abort_unless($drive->status === DriveStatus::PUBLISHED, 409, 'This drive is not accepting applications.');
-        abort_unless($drive->company?->is_active, 409, 'This company is inactive and not accepting applications.');
-        abort_if($drive->application_deadline === null || $drive->application_deadline->lte(now()), 409, 'The application deadline has passed.');
+        if (($reason = $drive->applicationClosureReason()) !== null) {
+            abort(409, $reason);
+        }
         abort_if($student->isLocked(), 423, 'Your profile is locked. Contact the T&P office.');
         abort_if(
             Application::query()->where('drive_id', $drive->id)->where('student_id', $student->id)->exists(),
@@ -54,32 +55,33 @@ class ApplicationService
             : $student->academicRecords()->live()->get();
 
         $verifiedSnapshot = $this->academics->fromRecords($student, $liveRecords);
-        $result = $this->engine->evaluateWithSnapshot($student, $drive, $verifiedSnapshot);
-
-        if (! $result->isEligible()) {
-            throw ValidationException::withMessages(['eligibility' => $result->reasons() ?: ['You are not eligible for this drive.']]);
-        }
-
-        $summary = $this->completeness->summarize($student, $liveRecords);
-        if (! $summary['can_apply']) {
-            throw ValidationException::withMessages([
-                'profile' => array_map(fn ($b) => $b['hint'], $summary['blockers']) ?: ['Your profile is not ready to apply.'],
-            ]);
-        }
 
         try {
-            return DB::transaction(function () use ($student, $drive, $actor, $verifiedSnapshot, $result) {
-                // Re-verify drive is still published without holding an exclusive row lock on placement_drives
-                // across thousands of concurrent student applications.
-                $freshDrive = PlacementDrive::query()->with('company')->whereKey($drive->id)->firstOrFail();
-                abort_unless($freshDrive->status === DriveStatus::PUBLISHED, 409, 'This drive is not accepting applications.');
-                abort_unless($freshDrive->company?->is_active, 409, 'This company is inactive and not accepting applications.');
-                abort_if($freshDrive->application_deadline === null || $freshDrive->application_deadline->lte(now()), 409, 'The application deadline has passed.');
+            return DB::transaction(function () use ($student, $drive, $actor, $verifiedSnapshot, $liveRecords) {
+                // Serialize with offer changes for this student. Other students can still use the drive.
+                $this->policies->lockStudent($student->id);
+                $freshDrive = PlacementDrive::query()->with('company')->sharedLock()->findOrFail($drive->id);
+                if (($reason = $freshDrive->applicationClosureReason()) !== null) {
+                    abort(409, $reason);
+                }
                 abort_if(
                     Application::query()->where('drive_id', $drive->id)->where('student_id', $student->id)->exists(),
                     409,
                     'You have already applied to this drive.'
                 );
+
+                $result = $this->engine->evaluateWithSnapshot($student, $freshDrive, $verifiedSnapshot, lockPolicy: true);
+
+                if (! $result->isEligible()) {
+                    throw ValidationException::withMessages(['eligibility' => $result->reasons() ?: ['You are not eligible for this drive.']]);
+                }
+
+                $summary = $this->completeness->applicationRequirements($student, $liveRecords);
+                if (! $summary['can_apply']) {
+                    throw ValidationException::withMessages([
+                        'profile' => array_map(fn ($b) => $b['hint'], $summary['blockers']) ?: ['Your profile is not ready to apply.'],
+                    ]);
+                }
 
                 $now = now();
                 $application = Application::create([
@@ -100,7 +102,7 @@ class ApplicationService
                         ],
                         'verified_academics' => $verifiedSnapshot->toArray(),
                         'eligibility' => $result->toArray(),
-                        'drive_criteria' => $drive->eligibility?->only(DriveService::ELIGIBILITY_FIELDS),
+                        'drive_criteria' => $freshDrive->eligibility?->only(DriveService::ELIGIBILITY_FIELDS),
                     ],
                 ]);
 
@@ -188,6 +190,8 @@ class ApplicationService
                 'stage_updated_at' => $now,
                 'updated_at' => $now,
             ]);
+
+            $this->interviews->releaseForStage($ids, $to, $tpo);
 
             $historyRows = [];
             $auditRows = [];
@@ -299,6 +303,7 @@ class ApplicationService
         $from = $application->stage;
         $application->forceFill(['stage' => $to, 'stage_updated_at' => now()])->save();
 
+        $this->interviews->releaseForStage([$application->id], $to, $actor);
         $this->history($application, $from, $to, $actor, $remarks);
         $this->audit->record($auditAction, $application, $application->student_id,
             ['stage' => $from->value], ['stage' => $to->value], $actor, ['remarks' => $remarks]);

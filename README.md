@@ -20,6 +20,8 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 - [Artisan commands and scheduler](#artisan-commands-and-scheduler)
 - [Project layout](#project-layout)
 - [Routes and API](#routes-and-api)
+  - [Placement policy](#placement-policy)
+  - [Interview scheduling](#interview-scheduling)
 - [Data model and guarantees](#data-model-and-guarantees)
 - [Document storage](#document-storage)
 - [Testing](#testing)
@@ -36,9 +38,12 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 
 **Placement drives and recruitment**
 - The TPO manages companies and drives (`DRAFT → PUBLISHED → CLOSED` or `CANCELLED`) with eligibility criteria: graduation year, target departments (all of their divisions), and academic thresholds.
-- An **eligibility engine** evaluates student × drive using **verified academic values only**, returns a reason for every failed or unverified criterion, and is re-evaluated when a student views a drive and again when they apply. Already-placed students are excluded.
-- Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying also requires a confirmed identity and an approved primary resume.
+- An **eligibility engine** evaluates student × drive using **verified academic values only**, returns a reason for every failed or unverified criterion, and is re-evaluated when a student views a drive and again when they apply. Already-placed students are excluded unless the drive explicitly accepts them.
+- Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying requires confirmed identity and date of birth, all required academic records verified, and an approved primary resume.
+- Students can use **Ready to apply** on the drive list to find open opportunities they can submit now. Each drive shows any unmet thresholds, pending reviews and profile actions with links to the appropriate sections.
 - Applications move through stages: `APPLIED → SHORTLISTED → APTITUDE → TECHNICAL → HR → SELECTED → OFFER_RECEIVED → PLACED`, plus `REJECTED` and `WITHDRAWN`. The TPO can change stages one at a time or in bulk for a drive.
+- The TPO can preview and schedule interviews. Students see their next interview on the dashboard and the full upcoming schedule in **My applications**.
+- The TPO can set a university-wide offer limit, designate dream companies and test a proposed CTC increase before applying a rule.
 - Offers become official placements (`OFFERED → PLACED` or `DECLINED`) once the TPO verifies them.
 - Drives past their application deadline are closed automatically by an hourly scheduled command.
 
@@ -74,6 +79,8 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 ### Prerequisites
 
 PHP 8.2+ (with `pdo_pgsql` and `fileinfo`), Composer, Node.js and npm, and a running PostgreSQL server.
+
+The interview migration enables the PostgreSQL `btree_gist` extension. If the migration account cannot install extensions, have a database administrator run `CREATE EXTENSION IF NOT EXISTS btree_gist` in the target database first. For an existing installation, run `php artisan migrate` before serving the updated portal.
 
 ### Install
 
@@ -214,9 +221,19 @@ tests/                    Feature tests for each module
 
 ## Routes and API
 
-The portal's form submissions and the JSON API share the same controllers.
+The student portal and JSON API use the same drive visibility and readiness checks.
 
-- **Web (session + CSRF):** pages live under `/student`, `/coordinator`, `/tpo`, and `/admin`. Every write endpoint sits under an `/x/` prefix (for example `POST /student/x/academic-records`), so it is never confused with the JSON API.
+### Student dashboard
+
+Open `/student/dashboard` after signing in as a student. The **Eligible** list contains drives that pass the live application checks. **Shortlisted** counts active recruitment stages, including aptitude, technical and HR rounds. The calendar opens on the next interview in the configured campus timezone. **Ctrl K** or **Command K** opens page shortcuts and drive search.
+
+Bookmarks belong to the signed-in student and appear only while the drive is published and targeted to that student. Saving a drive does not submit an application. Students still review eligibility and consent on the application page.
+
+Run `php artisan migrate` on an existing installation to create the saved drives table and apply pending migrations. Ship `public/student-ui/` with the application. The dashboard uses local Inter and Lora fonts with their licenses, the [university wordmark](https://sanjivani.edu.in/web-assets/img/college-logo.png), and campus artwork from the [January 2026 Sanjivani Times cover](https://sanjivani.edu.in/uploads/copy-1793686663-ISSUE-2---VOL-1---Newsletter-JAN-26.pdf). The company initials come from placement records.
+
+### Endpoints
+
+- **Web (session + CSRF):** pages live under `/student`, `/coordinator`, `/tpo`, and `/admin`. Student profile writes use routes such as `POST /student/x/academic-records`. Drive applications use the authenticated API.
 - **API (`/api`, Sanctum):**
 
 | Area | Highlights |
@@ -230,14 +247,68 @@ The portal's form submissions and the JSON API share the same controllers.
 
 Reject requests take `{"reason_code": "...", "reason": "required for OTHER"}`. Run `php artisan route:list` for the full list.
 
+### Student drive readiness
+
+The web filter `/student/drives?ready=1` shows only drives with `can_apply=true`. Both `GET /api/student/drives` and `GET /api/student/drives/{id}` return `can_apply` and a `readiness` object. The API list retains its default scope of eligible drives and existing applications before the deadline. Use `?scope=all` to include unmet criteria for targeted drives.
+
+| Field | Meaning |
+|---|---|
+| `eligibility.status` | Whether the student meets the drive criteria based on verified records and placement rules |
+| `readiness.status` | `READY`, `ACTION_REQUIRED`, `PENDING`, `NOT_ELIGIBLE`, `LOCKED`, `UNAVAILABLE` or `APPLIED` |
+| `readiness.profile_blockers` | Required profile sections with their status and the next action or pending review |
+| `readiness.reason` | An explanation for a locked profile or unavailable drive, otherwise null |
+
+`APPLIED` means an application already exists. Read `my_application_stage` on the list or `my_application.stage` on the detail endpoint for the current stage, including withdrawal. Readiness is a preview. The server checks again on submission.
+
+### Placement policy
+
+Run `php artisan migrate` before serving the update. The initial setting preserves the existing drive rules. Open **TPO → Placements → Placement policy** to change the rule for all graduation batches. **Test a second offer** evaluates the proposed settings against sample CTC values without saving anything or reading student records.
+
+| Mode | Effect |
+|---|---|
+| `DRIVE_ONLY` (default) | No campus-wide cap. Each drive controls whether students with verified placements can apply. |
+| `ONE_OFFER` | One active offer blocks further applications and offers. |
+| `SECOND_OFFER` | A second offer requires a minimum CTC increase or an employer on the dream company list. A third active offer is blocked. |
+
+An active offer is an `OFFERED` or `PLACED` record, including off-campus entries. Declining a pending offer releases that slot. A drive that excludes placed students remains closed to them even if an exception would otherwise apply. Department, academic and profile checks remain in force. Changes preserve existing applications and placement history. Pending offers are checked under the current policy at verification.
+
+- The planner uses the lower end of a drive's CTC range. With a 50% rule, 6.01 LPA requires at least 9.02 LPA. The threshold rounds up to the next 0.01 LPA. The increase requires a positive existing CTC and a known proposed CTC. Dream companies can qualify independently of the package.
+- TPMS compares offers in the order they were recorded. When creating an offer, changing either pending CTC or verifying an offer, TPMS checks the actual packages. A student row lock serializes these writes with final application submissions. A rejected change rolls back before any stage changes, audit entries or notices.
+- Student drive details explain the result. The same check powers the ready-to-apply filter, eligibility lists, summaries and publication notices. The application snapshot records the university rule version when a limit is active.
+
+| TPO endpoint | Purpose |
+|---|---|
+| `GET /api/tpo/placement-policy` | Read the saved settings and `version`. |
+| `PUT /api/tpo/placement-policy` | Replace settings using the current `version` and `mode`. For `SECOND_OFFER`, supply `min_increase_percent` (whole number from 1 to 1000), `dream_company_ids` (distinct active companies), or both. Stale versions return 409. Changes are audited. |
+| `POST /api/tpo/placement-policy/preview` | Send the proposed settings, `company_id`, `current_ctc` and `proposed_ctc` in LPA. Returns `allowed` and `message` for a hypothetical second offer on a drive that accepts placed students. |
+
+### Interview scheduling
+
+Open **TPO → Drives → Interview schedule** on a published or closed drive. Choose a round, the first start time, a duration of 5–240 minutes and a room or HTTPS meeting link. Select up to 50 candidates in interview order. The planner assigns consecutive slots and checks for conflicts at preview and again on confirmation. Previewing sends no notices and reserves no time.
+
+- A shortlisted applicant can be scheduled for aptitude, technical or HR. Once a round is reached, the current and subsequent rounds remain available. Booking an interview leaves the application stage unchanged.
+- Each application can have one upcoming booking per round. A student or venue cannot have overlapping slots across drives. Adjacent slots are allowed. Venue matching ignores capitalization and extra spaces. Use one consistent name for each room because aliases are treated as different venues.
+- A confirmed batch, its audit entries and its in-app notices are saved together. The TPO can reschedule or cancel future bookings. A withdrawal, rejection, drive cancellation or stage change releases slots that no longer apply. Students receive updates in the portal, including cancellation reasons.
+- Enter `starts_at` as `YYYY-MM-DDTHH:mm` in `TPMS_TIMEZONE` (default `Asia/Kolkata`). API responses include UTC times, the campus time zone and a local display label.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/tpo/drives/{driveId}/interviews` | List upcoming and in-progress interviews with their current versions |
+| `POST /api/tpo/drives/{driveId}/interviews/preview` | Check ordered `application_ids`, `round` (`APTITUDE`, `TECHNICAL` or `HR`), `starts_at`, `duration_minutes` and `venue` |
+| `POST /api/tpo/drives/{driveId}/interviews` | Confirm the same payload as a single batch |
+| `PATCH /api/tpo/interviews/{id}` | Supply the current `version`, `starts_at`, `duration_minutes` and `venue` |
+| `POST /api/tpo/interviews/{id}/cancel` | Supply the current `version` and a `reason` visible to the student |
+| `GET /api/student/interviews` | List only the signed-in student's upcoming and in-progress interviews |
+
 ## Data model and guarantees
 
-Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `placements`, `reupload_requests`, `audit_logs`, and `notifications`.
+Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `interviews`, `placements`, `placement_policies`, `reupload_requests`, `audit_logs`, and `notifications`.
 
 Rules are enforced in the database, not only in PHP validation:
 
 - CHECK constraints for levels, ranges, and statuses
 - One `VERIFIED` academic row per (student, level, semester), and one open row per key
+- PostgreSQL exclusion constraints prevent concurrent bookings for the same student or venue during overlapping time ranges
 - One primary resume per student
 - A record can only reference a document belonging to the same student (composite foreign key)
 - A coordinator must have a department
@@ -289,4 +360,4 @@ The migration `2026_10_20_000001_add_program_department_division_hierarchy` **ca
 - Corrections to locked records are handled by a coordinator unlock rather than a separate request workflow.
 - The `hod` role is reserved and has no portal yet.
 - Legacy `branches` / `branch_id` are still kept for old roster files and API clients. Re-importing a legacy `branch_code` file moves students back to a default division.
-- Semesters are capped at 8.
+- Programmes support 1 to 12 semesters. The default is 8 when no duration is supplied.

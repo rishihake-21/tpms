@@ -95,6 +95,10 @@ class StudentModuleTest extends TestCase
         Sanctum::actingAs($coordinator);
         $this->postJson("/api/coordinator/academic-records/$id/approve")->assertOk();
 
+        // A verified diploma is locked. The coordinator must unlock it before a revision.
+        $this->postJson("/api/coordinator/academic-records/$id/unlock", ['reason' => 'Correct diploma percentage'])
+            ->assertOk()->assertJsonPath('data.locked', false);
+
         // Editing the verified record starts a revision; the old verified value stays in force.
         Sanctum::actingAs($student->user);
         $this->patchJson("/api/student/academic-records/$id", ['percentage' => 95])->assertOk();

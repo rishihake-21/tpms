@@ -27,6 +27,11 @@ class Placement extends Model
         return $this->belongsTo(Student::class);
     }
 
+    public function application(): BelongsTo
+    {
+        return $this->belongsTo(Application::class);
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);

@@ -132,7 +132,14 @@ class AdminAcademicStructureTest extends TestCase
         $this->patchJson("/api/admin/programs/{$created['id']}", [
             'total_semesters' => 4,
         ])->assertOk()
-            ->assertJsonPath('data.total_semesters', 4);
+            ->assertJsonPath('data.total_semesters', 4)
+            ->assertJsonPath('data.name', 'Bachelor of Computer Applications')
+            ->assertJsonPath('data.code', 'BCA');
+
+        $this->patchJson("/api/admin/programs/{$created['id']}", [])->assertUnprocessable();
+        $this->patchJson("/api/admin/programs/{$created['id']}", ['name' => ''])->assertUnprocessable();
+        $this->patchJson("/api/admin/programs/{$created['id']}", ['code' => ' bca2 '])
+            ->assertOk()->assertJsonPath('data.code', 'BCA2')->assertJsonPath('data.total_semesters', 4);
 
         $this->makeStudent('SEM7-001', AdmissionType::REGULAR, 7, $this->cse);
         $btech = Program::query()->where('code', 'BTECH')->firstOrFail();

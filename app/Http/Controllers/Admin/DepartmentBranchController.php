@@ -59,9 +59,10 @@ class DepartmentBranchController extends Controller
 
         try {
             $program = DB::transaction(function () use ($request, $data) {
-                $program = Program::query()->create([
+                $program = Program::query()->create($data + [
                     'total_semesters' => Program::DEFAULT_SEMESTERS,
-                ] + $data + ['is_active' => true]);
+                    'is_active' => true,
+                ]);
                 $this->audit->record('program.created', $program, null, null, AuditLogger::snapshot($program), $request->user());
 
                 return $program;
@@ -78,9 +79,9 @@ class DepartmentBranchController extends Controller
         $model = Program::query()->findOrFail($program);
         $this->normalizeFields($request);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120', Rule::unique('programs', 'name')->ignore($model->id)],
-            'code' => ['required', 'string', 'max:20', 'alpha_dash:ascii', Rule::unique('programs', 'code')->ignore($model->id)],
-            'total_semesters' => ['sometimes', 'integer', 'between:' . Program::MIN_SEMESTERS . ',' . Program::MAX_SEMESTERS],
+            'name' => ['sometimes', 'required', 'string', 'max:120', Rule::unique('programs', 'name')->ignore($model->id)],
+            'code' => ['sometimes', 'required', 'string', 'max:20', 'alpha_dash:ascii', Rule::unique('programs', 'code')->ignore($model->id)],
+            'total_semesters' => ['required_without_all:name,code', 'integer', 'between:' . Program::MIN_SEMESTERS . ',' . Program::MAX_SEMESTERS],
         ]);
 
         try {
@@ -337,10 +338,12 @@ class DepartmentBranchController extends Controller
 
     private function normalizeFields(Request $request): void
     {
-        $request->merge([
-            'name' => is_string($request->input('name')) ? trim($request->input('name')) : $request->input('name'),
-            'code' => is_string($request->input('code')) ? strtoupper(trim($request->input('code'))) : $request->input('code'),
-        ]);
+        if (is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
+        }
+        if (is_string($request->input('code'))) {
+            $request->merge(['code' => strtoupper(trim($request->input('code')))]);
+        }
     }
 
     private function programRow(Program $program): array

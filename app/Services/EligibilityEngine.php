@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\PlacementStatus;
 use App\Models\AcademicRecord;
-use App\Models\Placement;
 use App\Models\PlacementDrive;
+use App\Models\PlacementPolicy;
 use App\Models\Student;
 use App\Support\EligibilityResult;
 use App\Support\VerifiedAcademicSnapshot;
@@ -24,7 +25,7 @@ use Illuminate\Support\Collection;
  */
 class EligibilityEngine
 {
-    public function __construct(private VerifiedAcademicProfileService $academics)
+    public function __construct(private VerifiedAcademicProfileService $academics, private PlacementPolicyService $policies)
     {
     }
 
@@ -39,19 +40,37 @@ class EligibilityEngine
         return $this->evaluateWithSnapshot($student, $drive, $snapshot);
     }
 
-    public function evaluateWithSnapshot(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snapshot): EligibilityResult
+    public function evaluateWithSnapshot(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snapshot, bool $lockPolicy = false): EligibilityResult
     {
         $drive->loadMissing(['eligibility', 'branches', 'departments']);
 
-        $placed = $drive->allow_placed_students
-            ? false
-            : Placement::query()->where('student_id', $student->id)->where('status', 'PLACED')->exists();
+        $policy = PlacementPolicy::current($lockPolicy);
+        $active = $this->policies->activeByStudent([$student->id])->get($student->id, collect());
 
-        return $this->check($student, $drive, $snapshot, $placed);
+        return $this->check($student, $drive, $snapshot, $policy, $active);
     }
 
     /**
-     * Same check for many students with two queries in total.
+     * One student's drive list uses one placement lookup and one verified snapshot.
+     *
+     * @param  Collection<int, PlacementDrive>  $drives  Drives with eligibility and targets loaded.
+     * @return array<int, EligibilityResult>  Keyed by drive ID.
+     */
+    public function evaluateDrives(Student $student, Collection $drives, VerifiedAcademicSnapshot $snapshot): array
+    {
+        $policy = PlacementPolicy::current();
+        $active = $this->policies->activeByStudent([$student->id])->get($student->id, collect());
+
+        $results = [];
+        foreach ($drives as $drive) {
+            $results[$drive->id] = $this->check($student, $drive, $snapshot, $policy, $active);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Load academics, the policy and active offers once per batch.
      *
      * @param  Collection<int, Student>  $students
      * @return array<int, EligibilityResult>  keyed by student id
@@ -66,9 +85,8 @@ class EligibilityEngine
         $ids = $students->pluck('id')->all();
 
         $records = AcademicRecord::query()->verified()->whereIn('student_id', $ids)->get()->groupBy('student_id');
-        $placedIds = $drive->allow_placed_students
-            ? collect()
-            : Placement::query()->where('status', 'PLACED')->whereIn('student_id', $ids)->pluck('student_id')->flip();
+        $policy = PlacementPolicy::current();
+        $active = $this->policies->activeByStudent($ids);
 
         $results = [];
         foreach ($students as $student) {
@@ -76,7 +94,8 @@ class EligibilityEngine
                 $student,
                 $drive,
                 $this->academics->fromRecords($student, $records->get($student->id, collect())),
-                $placedIds->has($student->id),
+                $policy,
+                $active->get($student->id, collect()),
             );
         }
 
@@ -95,7 +114,7 @@ class EligibilityEngine
 
     // ------------------------------------------------------------------------------------------------
 
-    private function check(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snap, bool $placed): EligibilityResult
+    private function check(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snap, PlacementPolicy $policy, Collection $active): EligibilityResult
     {
         $checks = [];
         $departmentIds = $drive->targetDepartmentIds();
@@ -110,8 +129,15 @@ class EligibilityEngine
             ! $student->opted_out_of_placement,
             'You have opted out of campus placements.');
         if (! $drive->allow_placed_students) {
+            $placed = $active->contains('status', PlacementStatus::PLACED);
             $checks[] = $this->boolean('already_placed', 'Already placed', false, $placed, ! $placed,
                 'You are already placed, and this drive does not accept placed students.');
+        }
+
+        if ($policy->mode !== PlacementPolicy::DRIVE_ONLY) {
+            $decision = $this->policies->decide($policy, $active, $drive->company_id, $drive->ctc_lpa);
+            $checks[] = $this->result('placement_policy', 'University offer policy', null, $active->count(),
+                $decision['allowed'] ? 'PASS' : 'FAIL', $decision['message']) + ['policy_version' => $policy->version];
         }
 
         $e = $drive->eligibility;

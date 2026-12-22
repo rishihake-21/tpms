@@ -29,6 +29,18 @@ class PlacementDrive extends Model
         ];
     }
 
+    /** A null reason means the drive itself is accepting applications. */
+    public function applicationClosureReason(): ?string
+    {
+        return match (true) {
+            $this->status !== DriveStatus::PUBLISHED => 'This drive is not accepting applications.',
+            ! $this->company?->is_active => 'This company is inactive and not accepting applications.',
+            $this->application_deadline === null => 'The application deadline has not been set.',
+            $this->application_deadline->lte(now()) => 'The application deadline has passed.',
+            default => null,
+        };
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);

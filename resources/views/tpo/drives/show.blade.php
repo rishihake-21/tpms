@@ -105,7 +105,7 @@
     const FAILED_LABEL = {
       min_cgpa: 'CGPA', min_tenth_percentage: '10th %', min_twelfth_percentage: '12th %', min_diploma_percentage: 'Diploma %',
       max_active_backlogs: 'Active backlogs', max_total_backlogs: 'Total backlogs', department: 'Department', branch: 'Division', graduation_year: 'Batch',
-      placement_opt_out: 'Opted out', already_placed: 'Already placed',
+      placement_opt_out: 'Opted out', already_placed: 'Already placed', placement_policy: 'University offer policy',
     };
     const num = (v) => Number(v).toFixed(2);
     let drive = null;
@@ -130,6 +130,7 @@
       $('.ph .meta').innerHTML = `${esc(d.company ? d.company.name : '')}, batch ${esc(d.graduation_year)} ${badge('drive', d.status)}`;
 
       const acts = [];
+      if (['PUBLISHED', 'CLOSED'].includes(d.status)) acts.push(`<a class="btn btn-primary" href="${listUrl}/${id}/interviews">Interview schedule</a>`);
       if (d.status === 'DRAFT') acts.push(`<a class="btn btn-secondary" href="${editUrl}">Edit</a>`, `<button type="button" class="btn btn-danger" data-do="delete">Delete draft</button>`, `<button type="button" class="btn btn-primary" data-do="publish">Publish</button>`);
       if (d.status === 'PUBLISHED') acts.push(`<a class="btn btn-secondary" href="${editUrl}">Edit schedule and text</a>`, `<button type="button" class="btn btn-secondary" data-do="close">Close applications</button>`, `<button type="button" class="btn btn-danger" data-do="cancel">Cancel drive</button>`);
       $('#head-actions').innerHTML = acts.join('');

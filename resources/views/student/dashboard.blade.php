@@ -2,15 +2,12 @@
 @use('App\Support\StudentUi', 'U')
 @section('title', 'Dashboard')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('student-ui/dashboard.css') }}">
+@endpush
+
 @section('content')
 @php
-  /* StudentPageController hands over plain arrays built from the module's own
-     resources, which is exactly what StudentUi expects. */
-  $records = array_values($records ?? []);
-  $experiences = array_values($experiences ?? []);
-  $notifications = array_values($notifications ?? []);
-  $documents = array_values($documents ?? []);
-
   $sections = U::sections($completeness);
   $blockers = U::blockers($completeness);
   $done = U::sectionsDone($completeness);
@@ -19,17 +16,73 @@
   $first = explode(' ', trim($student['full_name']))[0];
   $locked = ! empty($student['profile_locked']);
   $canApply = ! empty($completeness['can_apply']);
-  $unreadCount = $unread;
+  $dashboardUrl = fn (array $changes = []) => route('student.dashboard', array_merge($filters, $changes));
+  $tabUrl = fn ($name) => route('student.dashboard', ['day' => $filters['day'] ?? null, 'tab' => $name]).'#placement-drives';
 @endphp
-  <div class="ph">
-    <div>
+<div class="student-overview">
+  <div class="welcome">
+    <div class="welcome-copy">
+      <p class="date">{!! U::icon('calendar', 'sm') !!} {{ $today->format('l, j F Y') }}</p>
       <h1>Welcome, {{ $first }}</h1>
-      <p class="meta">{{ $student['university_id'] }} &middot; {{ $student['department']['program']['name'] ?? 'Programme' }} &middot; {{ $student['department']['name'] ?? 'Department' }} &middot; {{ $student['division']['name'] ?? ($student['branch']['name'] ?? 'Division not assigned') }} &middot; Semester {{ $student['current_semester'] }} &middot; {{ U::admission($student['admission_type']) }} &middot; Graduating {{ $student['graduation_year'] }}</p>
+      <p class="program">
+        {{ $student['department']['program']['name'] ?? 'Programme' }} <b>·</b> {{ $student['department']['name'] ?? 'Department' }}
+        <span class="cohort"><b>·</b> Class of {{ $student['graduation_year'] }}</span>
+      </p>
+    </div>
+    <div class="campus" aria-hidden="true">
+      <img class="grounds" src="{{ asset('student-ui/sanjivani-campus.jpg') }}" alt="" fetchpriority="high" width="3600" height="2400">
+      <img class="building" src="{{ asset('student-ui/sanjivani-building.jpg') }}" alt="" width="2074" height="1612">
     </div>
   </div>
+  <section class="overview-stats" aria-label="Placement overview">
+    @foreach ([
+      ['Eligible drives', $counts['eligible'], 'brief', $tabUrl('eligible')],
+      ['Applications', $counts['applied'], 'file', route('student.applications')],
+      ['Shortlisted', $counts['shortlisted'], 'shortlist', $tabUrl('shortlisted')],
+      ['Interviews', $interviewCount, 'calendar', route('student.applications').'#interviews'],
+    ] as [$label, $value, $icon, $url])
+      <a href="{{ $url }}"><i>{!! U::icon($icon) !!}</i><span>{{ $label }}<b>{{ $value }}</b></span></a>
+    @endforeach
+  </section>
+  @unless ($canApply)
+    <a class="readiness-link" href="#readiness">{!! U::icon('info', 'sm') !!} {{ $locked ? 'Your profile is locked' : 'You cannot apply yet' }} · Review application readiness</a>
+  @endunless
+  <div class="overview-columns">
+    <div class="stack">
+      @include('student.dashboard.listings')
+      <section class="panel">
+        <div class="heading"><h2>My applications</h2><a href="{{ route('student.applications') }}">View all</a></div>
+        @forelse ($recentApplications as $application)
+          <a class="application-row" href="{{ route('student.applications') }}#application-{{ $application->id }}">
+            @include('student.dashboard.company', ['drive' => $application->drive])
+            <span>{{ str($application->stage->value)->replace('_', ' ')->lower()->ucfirst() }}</span>
+          </a>
+        @empty
+          <p class="panel-empty">No applications yet. <a href="{{ route('student.drives') }}">Browse drives</a></p>
+        @endforelse
+      </section>
+    </div>
+    <div class="stack">
+      @include('student.dashboard.schedule')
+      <section class="panel">
+        <div class="heading"><h2>Recent updates</h2><a href="{{ route('student.notifications') }}">View all</a></div>
+        @forelse ($notifications as $notice)
+          <a class="update-row" href="{{ route('student.notifications') }}#notice-{{ $notice['id'] }}">
+            {!! U::icon(!empty($notice['interview_id']) ? 'calendar' : 'bell', 'sm') !!}
+            <span @class(['unread' => !$notice['read']])>{{ $notice['title'] ?? $notice['subject'] ?? 'Notification' }}
+              <small>{{ U::dateTime($notice['created_at']) }}</small>
+            </span>
+          </a>
+        @empty
+          <p class="panel-empty">No notifications yet.</p>
+        @endforelse
+      </section>
+    </div>
+  </div>
+</div>
 
   <div class="stack">
-    <section class="card" aria-labelledby="h-ready">
+    <section class="card" id="readiness" aria-labelledby="h-ready">
       <div class="card-h"><h2 id="h-ready">Application readiness</h2></div>
       <div class="ready">
         <p class="ready-state {{ $canApply ? 'ok' : 'no' }}">{{ $canApply ? 'You can apply to drives' : 'You cannot apply yet' }}</p>
@@ -53,6 +106,7 @@
 
     <section class="card" aria-labelledby="h-sec">
       <div class="card-h"><h2 id="h-sec">Profile sections</h2></div>
+      <p class="meta">{{ $student['university_id'] }} · {{ $student['division']['name'] ?? $student['branch']['name'] ?? 'Division not assigned' }} · Semester {{ $student['current_semester'] }} · {{ U::admission($student['admission_type']) }}</p>
       <div class="tbl-wrap">
         <table class="tbl">
           <thead><tr><th>Section</th><th>Status</th><th>What to do</th><th><span class="sr">Action</span></th></tr></thead>
@@ -90,39 +144,24 @@
       </div>
     </section>
 
-    <div class="grid">
-      <section class="card c6" aria-labelledby="h-not">
-        <div class="card-h">
-          <h2 id="h-not">Notifications</h2>
-          <div class="acts"><span class="meta num">{{ $unreadCount }} unread</span><a class="linkbtn" href="{{ route('student.notifications') }}">View all</a></div>
-        </div>
-        @if (count($notifications))
-          <div class="list">@foreach ($notifications as $n)@include('student.partials.note-row', ['n' => $n, 'withAction' => false])@endforeach</div>
-        @else
-          <p class="empty">No notifications yet.</p>
-        @endif
-      </section>
-
-      <section class="card c6" aria-labelledby="h-doc">
-        <div class="card-h"><h2 id="h-doc">Documents</h2><div class="acts"><a class="linkbtn" href="{{ route('student.documents') }}">View all</a></div></div>
-        @if (count($documents))
-          <div class="list">
-            @foreach ($documents as $d)
-              <div class="li">
-                <div class="l">
-                  <div class="t">{{ U::docType($d['document_type']) }}@if ($d['is_primary']) <span class="tag">Primary</span>@endif</div>
-                  <div class="meta">{{ $d['original_name'] }}</div>
-                </div>
-                <div class="r">{!! U::badge('doc', $d['status']) !!}<span class="meta num">Version {{ $d['version'] }}</span></div>
+    <section class="card" aria-labelledby="h-doc">
+      <div class="card-h"><h2 id="h-doc">Documents</h2><div class="acts"><a class="linkbtn" href="{{ route('student.documents') }}">View all</a></div></div>
+      @if (count($documents))
+        <div class="list">
+          @foreach ($documents as $d)
+            <div class="li">
+              <div class="l">
+                <div class="t">{{ U::docType($d['document_type']) }}@if ($d['is_primary']) <span class="tag">Primary</span>@endif</div>
+                <div class="meta">{{ $d['original_name'] }}</div>
               </div>
-            @endforeach
-          </div>
-        @else
-          <p class="empty">No documents uploaded yet.</p>
-        @endif
-      </section>
-    </div>
-
+              <div class="r">{!! U::badge('doc', $d['status']) !!}<span class="meta num">Version {{ $d['version'] }}</span></div>
+            </div>
+          @endforeach
+        </div>
+      @else
+        <p class="empty">No documents uploaded yet.</p>
+      @endif
+    </section>
     <section class="card" aria-labelledby="h-exp">
       <div class="card-h"><h2 id="h-exp">Experience</h2><div class="acts"><a class="linkbtn" href="{{ route('student.experience') }}">View all</a></div></div>
       @if (count($liveExps))

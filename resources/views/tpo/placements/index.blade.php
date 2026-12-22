@@ -5,6 +5,7 @@
 
 @section('content')
   <x-ui.page-header title="Placements" meta="Official placement records. An offer becomes official only when you verify it. Students and coordinators can only read these.">
+    <a class="btn btn-secondary" href="{{ route('tpo.placement-policy') }}">Placement policy</a>
     <button type="button" class="btn btn-primary" id="add-placement">
       <svg class="icon sm" aria-hidden="true"><use href="#i-plus"/></svg> Add off-campus placement
     </button>
@@ -66,7 +67,7 @@
       if (verify) {
         const p = items.find((x) => String(x.id) === verify.dataset.verify);
         const ok = await confirmAction({ title: 'Verify placement', kind: 'wait', confirmLabel: 'Verify',
-          message: `Make ${esc(p.student.full_name)}'s placement at <b>${esc(p.company)}</b> official. It then counts in every placement statistic and the student cannot apply to further drives unless a drive allows placed students.` });
+          message: `Make ${esc(p.student.full_name)}'s placement at <b>${esc(p.company)}</b> official. It will count in placement reports. Future applications must meet both the university policy and the drive rules.` });
         if (!ok) return;
         try { await api('/tpo/placements/' + p.id + '/verify', { method: 'POST' }); toast('Placement verified.'); load(); } catch (err) { fail(err); }
       } else if (decline) {

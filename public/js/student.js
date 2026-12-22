@@ -31,12 +31,19 @@
     toastTimer = setTimeout(function () { t.innerHTML = ''; }, 4200);
   }
 
+  // A regular bookmark POST returns to the same page, just like an AJAX refresh.
+  function rememberPosition() {
+    var c = $('#content');
+    try {
+      sessionStorage.setItem('tpms.scroll', JSON.stringify({ url: location.pathname + location.search, y: c ? c.scrollTop : 0 }));
+    } catch (e) { /* storage may be blocked */ }
+  }
+
   /** Reload the page so every badge and the readiness card are recalculated by the server. */
   function reloadWith(msg, ic) {
     try {
       sessionStorage.setItem('tpms.toast', JSON.stringify({ msg: msg, ic: ic || 'check' }));
-      var c = $('#content');
-      sessionStorage.setItem('tpms.scroll', JSON.stringify({ url: location.pathname + location.search, y: c ? c.scrollTop : 0 }));
+      rememberPosition();
     } catch (e) { /* storage may be blocked; the page still reloads */ }
     location.reload();
   }
@@ -434,6 +441,7 @@
 
   document.addEventListener('submit', function (e) {
     var form = e.target;
+    if (form && form.matches && form.matches('form.save-drive')) { rememberPosition(); return; }
     if (!form || !form.matches || !form.matches('form[data-ajax]')) { return; }
     e.preventDefault();
     var intent = (e.submitter && e.submitter.dataset && e.submitter.dataset.intent) || '0';
