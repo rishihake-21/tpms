@@ -149,4 +149,25 @@ class PlacementDrive extends Model
                     });
             });
     }
+
+    /** Drives a student may inspect: published/closed for their batch & department, or any drive they already applied to. */
+    public function scopeVisibleToStudent(Builder $query, Student $student): Builder
+    {
+        return $query
+            ->whereIn('status', [DriveStatus::PUBLISHED->value, DriveStatus::CLOSED->value])
+            ->where(function (Builder $visible) use ($student) {
+                $visible->where(function (Builder $target) use ($student) {
+                    $target->where('graduation_year', $student->graduation_year)
+                        ->where(function (Builder $scope) use ($student) {
+                            $scope->whereHas('departments', fn (Builder $d) => $d->where('departments.id', $student->department_id))
+                                ->orWhere(function (Builder $legacy) use ($student) {
+                                    $legacy->whereDoesntHave('departments')
+                                        ->whereHas('branches', function (Builder $branch) use ($student) {
+                                            $branch->where('branches.department_id', $student->department_id);
+                                        });
+                                });
+                        });
+                })->orWhereHas('applications', fn (Builder $a) => $a->where('student_id', $student->id));
+            });
+    }
 }

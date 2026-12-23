@@ -54,6 +54,12 @@
                 </label>
             </div>
             
+            @if (session('status'))
+                <div style="margin-top:16px;background:#ecfdf5;color:#065f46;border-radius:4px;padding:12px;font-size:14px">
+                    {{ session('status') }}
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div style="margin-top:16px;background:#fee2e2;color:#991b1b;border-radius:4px;padding:12px;font-size:14px">
                     <ul style="margin:0;padding-left:20px">
@@ -66,7 +72,7 @@
             
             <div style="display:flex;gap:12px;margin-top:28px">
                 <button type="submit" class="bt" style="background:#0f7a6b">Login</button>
-                <button type="button" class="bt" style="background:#b3261e" onclick="window.location.href='{{ route('password.request') }}'">Forgot Password</button>
+                <a href="{{ route('password.request') }}" class="bt" style="background:#b3261e;display:inline-flex;align-items:center;text-decoration:none;color:#fff">Forgot Password</a>
             </div>
         </form>
         

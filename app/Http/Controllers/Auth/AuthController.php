@@ -21,7 +21,7 @@ class AuthController extends Controller
         $user = $registration->register($request->validated());
 
         return response()->json([
-            'token' => $user->createToken('tpms')->plainTextToken,
+            'token' => $user->createToken('tpms', ['*'], now()->addDays(7))->plainTextToken,
             'user' => $this->userPayload($user),
         ], 201);
     }
@@ -47,7 +47,7 @@ class AuthController extends Controller
         }
 
         return response()->json([
-            'token' => $user->createToken('tpms')->plainTextToken,
+            'token' => $user->createToken('tpms', ['*'], now()->addDays(7))->plainTextToken,
             'user' => $this->userPayload($user),
         ]);
     }

@@ -188,6 +188,56 @@ class AdminAcademicStructureTest extends TestCase
         }
     }
 
+    public function test_legacy_branch_code_reimport_preserves_division_when_department_is_unchanged(): void
+    {
+        $assignedDivision = Division::create([
+            'department_id' => $this->cse->id,
+            'name' => 'SY CSE-B',
+            'code' => 'SYCSE-B',
+        ]);
+
+        $student = $this->makeStudent('LEG2026001', AdmissionType::REGULAR, 4, $this->cse);
+        $student->forceFill(['division_id' => $assignedDivision->id])->save();
+        DB::table('student_master_list')
+            ->where('id', $student->master_list_id)
+            ->update(['division_id' => $assignedDivision->id]);
+
+        $importer = app(MasterListImporter::class);
+
+        // Re-importing a legacy branch_code-only CSV in the same department keeps SYCSE-B.
+        $sameDeptCsv = $this->writeTempCsv([
+            'university_id,full_name,institutional_email,department_code,branch_code,admission_type,admission_year,graduation_year,current_semester',
+            'LEG2026001,Student LEG2026001,leg2026001@college.test,CSE,CSE-B,REGULAR,2026,2029,5',
+        ]);
+        try {
+            $importer->import($sameDeptCsv, 'legacy-rollover');
+        } finally {
+            @unlink($sameDeptCsv);
+        }
+
+        $this->assertSame(5, (int) $student->fresh()->current_semester);
+        $this->assertSame($assignedDivision->id, (int) $student->fresh()->division_id);
+        $this->assertDatabaseHas('student_master_list', [
+            'university_id' => 'LEG2026001',
+            'division_id' => $assignedDivision->id,
+            'current_semester' => 5,
+        ]);
+
+        // Moving the student to a different department via legacy CSV updates the division to the new department.
+        $otherDeptCsv = $this->writeTempCsv([
+            'university_id,full_name,institutional_email,department_code,branch_code,admission_type,admission_year,graduation_year,current_semester',
+            'LEG2026001,Student LEG2026001,leg2026001@college.test,ME,ME-B,REGULAR,2026,2029,5',
+        ]);
+        try {
+            $importer->import($otherDeptCsv, 'legacy-dept-transfer');
+        } finally {
+            @unlink($otherDeptCsv);
+        }
+
+        $this->assertSame($this->mech->id, (int) $student->fresh()->department_id);
+        $this->assertSame($this->mechDivision->id, (int) $student->fresh()->division_id);
+    }
+
     private function writeTempCsv(array $lines): string
     {
         $path = tempnam(sys_get_temp_dir(), 'tpms_sem_');

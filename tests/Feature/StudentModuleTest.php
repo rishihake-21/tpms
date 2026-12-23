@@ -8,7 +8,10 @@ use App\Models\AuditLog;
 use App\Models\MasterListEntry;
 use App\Services\VerifiedAcademicProfileService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Tests\Support\CreatesTpmsFixtures;
 use Tests\TestCase;
@@ -198,5 +201,49 @@ class StudentModuleTest extends TestCase
         $log = AuditLog::query()->firstOrFail();
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('audit_logs')->where('id', $log->id)->update(['action' => 'tampered']);
+    }
+
+    public function test_api_tokens_expire_after_seven_days_and_expired_tokens_can_be_pruned(): void
+    {
+        MasterListEntry::create([
+            'university_id' => 'S950', 'full_name' => 'Token Student', 'institutional_email' => 'token@college.test',
+            'department_id' => $this->cse->id, 'branch_id' => $this->cseBranch->id, 'division_id' => $this->cseDivision->id,
+            'admission_type' => AdmissionType::REGULAR, 'admission_year' => 2026, 'graduation_year' => 2029, 'current_semester' => 3,
+        ]);
+
+        try {
+            $regToken = $this->postJson('/api/auth/register', [
+                'university_id' => 'S950',
+                'email' => 'token@college.test',
+                'password' => 'Password123',
+                'password_confirmation' => 'Password123',
+            ])->assertCreated()->json('token');
+
+            $regRecord = PersonalAccessToken::findToken($regToken);
+            $this->assertNotNull($regRecord?->expires_at);
+            $this->assertLessThan(60, abs(now()->addDays(7)->diffInSeconds($regRecord->expires_at)));
+
+            $loginToken = $this->postJson('/api/auth/login', [
+                'email' => 'token@college.test',
+                'password' => 'Password123',
+            ])->assertOk()->json('token');
+
+            $loginRecord = PersonalAccessToken::findToken($loginToken);
+            $this->assertNotNull($loginRecord?->expires_at);
+            $this->assertLessThan(60, abs(now()->addDays(7)->diffInSeconds($loginRecord->expires_at)));
+
+            $this->withToken($loginToken)->getJson('/api/auth/me')->assertOk();
+
+            $this->travel(8)->days();
+            Auth::forgetGuards();
+            $this->withToken($loginToken)->getJson('/api/auth/me')->assertUnauthorized();
+
+            $this->travel(2)->days();
+            Artisan::call('sanctum:prune-expired', ['--hours' => 24]);
+            $this->assertDatabaseMissing('personal_access_tokens', ['id' => $regRecord->id]);
+            $this->assertDatabaseMissing('personal_access_tokens', ['id' => $loginRecord->id]);
+        } finally {
+            $this->travelBack();
+        }
     }
 }

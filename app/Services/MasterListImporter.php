@@ -85,10 +85,26 @@ class MasterListImporter
                         continue;
                     }
 
+                    $claimedStudent = $entry->isClaimed() ? $claimedStudentsByMasterId->get($entry->id) : null;
+
+                    // Legacy branch_code-only files do not carry division_code; keep the student's
+                    // current division instead of resetting it to the department's default division
+                    // whenever the department has not changed.
+                    if (! ($row['_has_explicit_division'] ?? false)
+                        && (int) $entry->department_id === (int) $attributes['department_id']) {
+                        $preservedDivisionId = $entry->division_id
+                            ?? ($claimedStudent && (int) $claimedStudent->department_id === (int) $attributes['department_id']
+                                ? $claimedStudent->division_id
+                                : null);
+                        if ($preservedDivisionId !== null) {
+                            $attributes['division_id'] = (int) $preservedDivisionId;
+                        }
+                    }
+
                     // A registered student keeps their own name; the master list only moves them along.
                     if ($entry->isClaimed()) {
                         unset($attributes['full_name'], $attributes['institutional_email']);
-                        $this->syncRegisteredStudent($claimedStudentsByMasterId->get($entry->id), $attributes);
+                        $this->syncRegisteredStudent($claimedStudent, $attributes);
                     }
 
                     $entry->update($attributes);
@@ -304,6 +320,7 @@ class MasterListImporter
             $seen[$row['university_id']] = $line;
             $row['_department_id'] = (int) $department->id;
             $row['_division_id'] = (int) $division->id;
+            $row['_has_explicit_division'] = $hasDivisionCode && $row['division_code'] !== '';
             $row['_branch_id'] = $legacyBranch?->id;
             $rows[] = $row;
         }

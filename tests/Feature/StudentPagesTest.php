@@ -8,7 +8,10 @@ use App\Enums\Role;
 use App\Models\Company;
 use App\Models\PlacementDrive;
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Tests\Support\CreatesTpmsFixtures;
 use Tests\TestCase;
 
@@ -137,9 +140,51 @@ class StudentPagesTest extends TestCase
         $this->actingAs($other->user)->get(route('student.documents.download', $uuid))->assertForbidden();
     }
 
-    public function test_forgot_password_page_renders_for_guests(): void
+    public function test_forgot_password_page_renders_for_guests_and_resets_active_accounts(): void
     {
-        $this->get(route('password.request'))->assertOk()->assertSee('Password help');
+        Notification::fake();
+
+        $this->get(route('password.request'))->assertOk()->assertSee('Forgot password');
+
+        $student = $this->makeStudent('S599');
+        $student->user->createToken('tpms', ['*'], now()->addDays(7));
+        $inactive = $this->makeStudent('S598');
+        $inactive->user->forceFill(['is_active' => false])->save();
+
+        // Unknown and inactive emails return the same generic status without sending a reset email.
+        $this->post(route('password.email'), ['email' => 'nobody@college.test'])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+        $this->post(route('password.email'), ['email' => $inactive->user->email])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+        Notification::assertNothingSent();
+
+        // Active user receives a reset token, can load the form, reset password, and old tokens are revoked.
+        $this->post(route('password.email'), ['email' => strtoupper($student->user->email)])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $capturedToken = null;
+        Notification::assertSentTo($student->user, ResetPasswordNotification::class, function ($notification) use (&$capturedToken) {
+            $capturedToken = $notification->token;
+            return is_string($capturedToken) && $capturedToken !== '';
+        });
+
+        $this->get(route('password.reset', ['token' => $capturedToken, 'email' => $student->user->email]))
+            ->assertOk()
+            ->assertSee('Reset password');
+
+        $this->post(route('password.update'), [
+            'token' => $capturedToken,
+            'email' => $student->user->email,
+            'password' => 'NewStrongPass99',
+            'password_confirmation' => 'NewStrongPass99',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Password changed.');
+
+        $this->assertTrue(Hash::check('NewStrongPass99', $student->user->fresh()->password));
+        $this->assertSame(0, $student->user->tokens()->count());
     }
 
     public function test_drive_apply_page_renders_resume_status_and_scopes_visibility(): void
@@ -181,6 +226,18 @@ class StudentPagesTest extends TestCase
         ]);
         $draft->departments()->sync([$student->department_id]);
 
+        $otherDept = PlacementDrive::create([
+            'company_id' => $company->id,
+            'title' => 'Mechanical Engineer',
+            'employment_type' => 'FULL_TIME',
+            'graduation_year' => $student->graduation_year,
+            'application_deadline' => now()->addDays(5),
+            'status' => DriveStatus::PUBLISHED,
+            'published_at' => now(),
+            'created_by' => $tpo->id,
+        ]);
+        $otherDept->departments()->sync([$this->mech->id]);
+
         $this->actingAs($student->user)->postJson(route('student.x.documents.store'), [
             'document_type' => 'RESUME', 'document' => $this->pdf('cv.pdf'),
         ])->assertCreated();
@@ -194,6 +251,10 @@ class StudentPagesTest extends TestCase
 
         $this->actingAs($student->user)
             ->get(route('student.drives.apply', $draft))
+            ->assertNotFound();
+
+        $this->actingAs($student->user)
+            ->get(route('student.drives.apply', $otherDept))
             ->assertNotFound();
     }
 

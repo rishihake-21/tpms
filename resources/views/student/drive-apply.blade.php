@@ -163,7 +163,13 @@
                     'X-Requested-With': 'XMLHttpRequest',
                     ...(csrf ? {'X-CSRF-TOKEN': csrf} : {})
                 },
-                body: JSON.stringify({})
+                body: JSON.stringify({
+                    declarations: {
+                        eligibility: Boolean(checkboxes[0]?.checked),
+                        accuracy: Boolean(checkboxes[1]?.checked),
+                        sharing: Boolean(checkboxes[2]?.checked)
+                    }
+                })
             });
 
             const payload = await response.json().catch(() => ({}));

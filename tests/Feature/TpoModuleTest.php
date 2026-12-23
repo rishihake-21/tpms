@@ -37,6 +37,17 @@ class TpoModuleTest extends TestCase
         return app(EligibilityEngine::class);
     }
 
+    private function consentPayload(): array
+    {
+        return [
+            'declarations' => [
+                'eligibility' => true,
+                'accuracy' => true,
+                'sharing' => true,
+            ],
+        ];
+    }
+
     // ---- companies and drive lifecycle --------------------------------------------------------------
 
     public function test_company_names_are_unique_case_insensitively_and_drive_lifecycle_locks_criteria(): void
@@ -196,12 +207,22 @@ class TpoModuleTest extends TestCase
 
         Sanctum::actingAs($student->user);
         $this->getJson('/api/student/drives')->assertOk()->assertJsonPath('data.0.can_apply', true);
-        $id = $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated()->assertJsonPath('data.stage', 'APPLIED')->json('data.id');
-        $this->postJson("/api/student/drives/{$drive->id}/apply")->assertStatus(409);
+        $this->postJson("/api/student/drives/{$drive->id}/apply")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['declarations.eligibility', 'declarations.accuracy', 'declarations.sharing']);
+
+        $id = $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())
+            ->assertCreated()
+            ->assertJsonPath('data.stage', 'APPLIED')
+            ->json('data.id');
+        $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertStatus(409);
 
         $application = Application::findOrFail($id);
         $this->assertEquals(8, $application->data_snapshot['verified_academics']['cgpa']);
         $this->assertSame('ELIGIBLE', $application->data_snapshot['eligibility']['status']);
+        $this->assertSame(\App\Services\ApplicationService::CONSENT_VERSION, $application->data_snapshot['consent']['version'] ?? null);
+        $this->assertSame($drive->company->name, $application->data_snapshot['consent']['company_name'] ?? null);
+        $this->assertNotEmpty($application->data_snapshot['consent']['accepted_at'] ?? null);
 
         $this->postJson("/api/student/applications/$id/withdraw")->assertOk()->assertJsonPath('data.stage', 'WITHDRAWN');
         $this->getJson('/api/student/applications')->assertOk()->assertJsonPath('data.0.stage', 'WITHDRAWN');
@@ -213,7 +234,7 @@ class TpoModuleTest extends TestCase
 
         $low = $this->makeReady($this->makeStudent('A1'), sgpa: 6);
         Sanctum::actingAs($low->user);
-        $this->postJson("/api/student/drives/{$drive->id}/apply")->assertStatus(422);
+        $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertStatus(422);
         $this->getJson('/api/student/drives')->assertOk()->assertJsonCount(0, 'data');                       // default: eligible only
         $this->getJson('/api/student/drives?scope=all')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.eligibility.status', 'NOT_ELIGIBLE');
@@ -222,12 +243,12 @@ class TpoModuleTest extends TestCase
         $noResume = $this->makeReady($this->makeStudent('A2'));
         Document::query()->where('student_id', $noResume->id)->where('document_type', 'RESUME')->update(['status' => 'PENDING']);
         Sanctum::actingAs($noResume->user);
-        $this->postJson("/api/student/drives/{$drive->id}/apply")->assertStatus(422)->assertJsonValidationErrors('profile');
+        $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertStatus(422)->assertJsonValidationErrors('profile');
 
         $late = $this->makeReady($this->makeStudent('A3'));
         $drive->forceFill(['application_deadline' => now()->subMinute()])->save();
         Sanctum::actingAs($late->user);
-        $this->postJson("/api/student/drives/{$drive->id}/apply")->assertStatus(409);
+        $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertStatus(409);
     }
 
     public function test_student_drive_api_returns_the_students_own_eligibility_result(): void
@@ -255,7 +276,7 @@ class TpoModuleTest extends TestCase
         $apps = collect(['A1', 'A2', 'A3'])->map(function ($id) use ($drive) {
             $s = $this->makeReady($this->makeStudent($id));
             Sanctum::actingAs($s->user);
-            $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated();
+            $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertCreated();
 
             return Application::where('student_id', $s->id)->firstOrFail();
         });
@@ -292,7 +313,7 @@ class TpoModuleTest extends TestCase
         $other = $this->drive();
 
         Sanctum::actingAs($student->user);
-        $appId = $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated()->json('data.id');
+        $appId = $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertCreated()->json('data.id');
 
         Sanctum::actingAs($this->tpo);
         $this->postJson("/api/tpo/applications/$appId/offer")->assertStatus(409);                                  // not SELECTED yet
@@ -319,7 +340,7 @@ class TpoModuleTest extends TestCase
 
         Sanctum::actingAs($student->user);
         $this->getJson('/api/student/placements')->assertOk()->assertJsonPath('data.0.is_official', true);
-        $this->postJson("/api/student/drives/{$other->id}/apply")->assertStatus(422);                              // already placed
+        $this->postJson("/api/student/drives/{$other->id}/apply", $this->consentPayload())->assertStatus(422);     // already placed
     }
 
     public function test_declined_offer_rejects_the_application_and_manual_placements_are_verified_immediately(): void
@@ -328,7 +349,7 @@ class TpoModuleTest extends TestCase
         $drive = $this->drive();
 
         Sanctum::actingAs($student->user);
-        $appId = $this->postJson("/api/student/drives/{$drive->id}/apply")->json('data.id');
+        $appId = $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->json('data.id');
 
         Sanctum::actingAs($this->tpo);
         $this->postJson("/api/tpo/applications/$appId/stage", ['stage' => 'SHORTLISTED']);
@@ -358,7 +379,7 @@ class TpoModuleTest extends TestCase
 
         Sanctum::actingAs($student->user);
         $this->getJson('/api/tpo/dashboard')->assertForbidden();
-        $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated();
+        $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertCreated();
 
         Sanctum::actingAs($other->user);
         $mine = Application::where('student_id', $student->id)->firstOrFail();
@@ -511,7 +532,7 @@ class TpoModuleTest extends TestCase
             $this->assertSame(EligibilityResult::ELIGIBLE, $this->engine()->evaluate($student, $drive)->status);
 
             Sanctum::actingAs($student->user);
-            $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated();
+            $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertCreated();
 
             // Once the grace date has passed, Semester 5 becomes required again.
             config(['tpms.result_grace_until' => now($tz)->subDay()->toDateString()]);

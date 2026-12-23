@@ -217,8 +217,6 @@ routes/                   web.php, api.php, tpo.php, coordinator.php, recruiter.
 tests/                    Feature tests for each module
 ```
 
-`architecture.md`, `page-map.md`, `request-flow.md`, and `architecture.mmd` are reference notes from a passive review of the university's existing UMS login page. They describe that external system, not this application.
-
 ## Routes and API
 
 The student portal and JSON API use the same drive visibility and readiness checks.
