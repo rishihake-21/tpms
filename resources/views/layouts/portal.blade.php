@@ -107,6 +107,7 @@
 
     <main class="content" id="content" tabindex="-1">
       <div class="page">
+        @stack('before-content')
         @yield('content')
       </div>
     </main>

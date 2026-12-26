@@ -2,16 +2,16 @@
 
 namespace App\Jobs;
 
-use App\Enums\DriveStatus;
 use App\Models\PlacementDrive;
 use App\Models\User;
 use App\Notifications\PlacementNotice;
 use App\Services\EligibilityEngine;
+use App\Services\StudentNotices;
 use App\Support\EligibilityResult;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Ramsey\Uuid\Uuid;
 
 /**
  * After publishing: tell students the drive exists.
@@ -31,8 +31,8 @@ class NotifyEligibleStudents implements ShouldQueue
 
     public function handle(EligibilityEngine $engine): void
     {
-        $drive = PlacementDrive::query()->with(['company:id,name', 'eligibility', 'branches', 'departments'])->find($this->driveId);
-        if ($drive === null || $drive->status !== DriveStatus::PUBLISHED) {
+        $drive = PlacementDrive::query()->with(['company:id,name,is_active', 'eligibility', 'branches', 'departments'])->find($this->driveId);
+        if ($drive === null || $drive->applicationClosureReason() !== null) {
             return;
         }
 
@@ -60,7 +60,7 @@ class NotifyEligibleStudents implements ShouldQueue
                     }
 
                     $inserts[] = [
-                        'id' => (string) Str::uuid(),
+                        'id' => (string) Uuid::uuid5(Uuid::NAMESPACE_URL, "tpms:published:$drive->id:$student->user_id"),
                         'type' => PlacementNotice::class,
                         'notifiable_type' => User::class,
                         'notifiable_id' => $student->user_id,
@@ -79,9 +79,7 @@ class NotifyEligibleStudents implements ShouldQueue
                     ];
                 }
 
-                if ($inserts !== []) {
-                    DB::table('notifications')->insert($inserts);
-                }
+                StudentNotices::insertAndMail($inserts);
             });
     }
 

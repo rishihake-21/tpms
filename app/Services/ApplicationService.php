@@ -268,7 +268,7 @@ class ApplicationService
             DB::table('audit_logs')->insert($auditRows);
 
             if ($notificationRows !== []) {
-                DB::afterCommit(fn () => DB::table('notifications')->insert($notificationRows));
+                StudentNotices::insertAndMail($notificationRows);
             }
 
             return $applications->count();

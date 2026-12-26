@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\MasterListController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Web\EmailVerificationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,6 +29,8 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware(['role:student', 'throttle:3,1']);
     Route::get('me', [AuthController::class, 'me']);
 
     // ---- Master list import (TPO or System Admin) ----------------------------------------------

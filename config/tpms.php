@@ -8,6 +8,11 @@ return [
     // preceding semester (current_semester - 1) is not yet required to apply after a semester rollover.
     'result_grace_until' => env('TPMS_RESULT_GRACE_UNTIL'),
 
+    'interview_reminder_minutes' => (int) env('TPMS_INTERVIEW_REMINDER_MINUTES', 60),
+    'verification_priority_hours' => (int) env('TPMS_VERIFICATION_PRIORITY_HOURS', 72),
+    'scan_uploads' => env('TPMS_SCAN_UPLOADS', env('APP_ENV', 'production') !== 'local'),
+    'clamav_binary' => env('TPMS_CLAMAV_BINARY', 'clamscan'),
+
     'documents' => [
         // Which filesystem disk holds the uploaded files. Must be a PRIVATE disk.
         // 'tpms_local' = server disk (development / single server)

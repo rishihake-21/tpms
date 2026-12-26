@@ -6,6 +6,8 @@
   $reasonLine = U::reasonLine($n);
   $kind = $n['kind'] ?? null;
   $kindLabels = [
+      'interview_reminder' => 'Interview reminder',
+      'drive_reminder' => 'Deadline reminder',
       'interview_scheduled' => 'Interview',
       'interview_rescheduled' => 'Time or venue changed',
       'interview_cancelled' => 'Cancelled',
@@ -41,6 +43,8 @@
     @endif
     @if (!empty($n['interview_id']))
       <a class="linkbtn" href="{{ route('student.applications') }}#interviews">Check current schedule →</a>
+    @elseif (!empty($n['drive_id']) && in_array($kind, ['drive_published', 'drive_reminder'], true))
+      <a class="linkbtn" href="{{ route('student.drives.show', $n['drive_id']) }}">Review drive →</a>
     @endif
     <div class="meta">{{ U::dateTime($n['created_at'] ?? null) }}</div>
   </div>

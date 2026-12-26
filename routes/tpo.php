@@ -105,7 +105,7 @@ Route::middleware('role:student')->prefix('student')->group(function () {
 
     Route::get('drives', [Student\DriveController::class, 'index']);
     Route::get('drives/{id}', [Student\DriveController::class, 'show'])->whereNumber('id');
-    Route::post('drives/{id}/apply', [Student\DriveController::class, 'apply'])->whereNumber('id')->middleware('throttle:20,1');
+    Route::post('drives/{id}/apply', [Student\DriveController::class, 'apply'])->whereNumber('id')->middleware(['verified', 'throttle:20,1']);
 
     Route::get('interviews', [Student\InterviewController::class, 'index']);
     Route::get('applications', [Student\ApplicationController::class, 'index']);

@@ -203,7 +203,7 @@ class InterviewService
             'interview_'.$action,
             Interview::ROUNDS[$slot->round].' interview '.$action.' · '.$drive->company->name,
             implode(' · ', array_filter([$drive->title, $slot->timeLabel(), config('tpms.timezone'), $slot->venue, $slot->cancellation_reason])),
-            ['interview_id' => $slot->id, 'application_id' => $slot->application_id, 'drive_id' => $drive->id],
+            ['interview_id' => $slot->id, 'version' => $slot->version, 'application_id' => $slot->application_id, 'drive_id' => $drive->id],
         ));
     }
 }

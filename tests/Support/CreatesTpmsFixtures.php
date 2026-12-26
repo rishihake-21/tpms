@@ -51,6 +51,7 @@ trait CreatesTpmsFixtures
             'name' => "Student $universityId", 'email' => strtolower($universityId) . '@college.test',
             'password' => 'Password123', 'role' => Role::STUDENT,
         ]);
+        $user->markEmailAsVerified();
         $entry = MasterListEntry::create([
             'university_id' => $universityId, 'full_name' => "Student $universityId",
             'institutional_email' => $user->email, 'department_id' => $department->id, 'branch_id' => $branch->id,

@@ -5,7 +5,7 @@
 
 {{-- Controller passes: $department ['id','name','code']. The queue itself comes from GET /api/coordinator/verification-queue. --}}
 @section('content')
-  <x-ui.page-header :title="$department['name'] . ' verification'" meta="Oldest submissions first. Open an item to see the file and the submitted details side by side, then approve or reject." />
+  <x-ui.page-header :title="$department['name'] . ' verification'" meta="Review records blocking applications due in the next {{ config('tpms.verification_priority_hours') }} hours first. Other submissions follow in order of arrival." />
 
   <div id="queue-error"></div>
 
@@ -28,8 +28,8 @@
         </div>
       </x-ui.filter-bar>
 
-      <x-ui.table id="queue-rows" :cols="['Type', 'Student', 'Item', 'Submitted', '']" />
-      <p class="meta" id="queue-note" style="margin-top:12px" hidden>Each list shows the oldest 100 items. Review some to see newer ones.</p>
+      <x-ui.table id="queue-rows" :cols="['Type', 'Student', 'Item', 'Drive deadline', 'Submitted', '']" />
+      <p class="meta" id="queue-note" style="margin-top:12px" hidden>Each list shows up to 100 items in priority order. Review some to see more.</p>
     </x-ui.card>
   </div>
 @endsection
@@ -43,6 +43,8 @@
     let items = [];
     let shown = [];
 
+    const deadline = (row) => Date.parse(row.item.priority_drive?.deadline) || Infinity;
+    const submitted = (row) => Date.parse(row.at) || Infinity;
     let revision = 0;
     async function load() {
       const current = ++revision;
@@ -57,7 +59,7 @@
           acad.map((i) => ({ kind: 'academic', item: i, type: 'Academic record', title: i.label, sub: '', at: i.submitted_at, rev: !!i.previous_verified })),
           exps.map((i) => ({ kind: 'experience', item: i, type: 'Experience', title: C.expType(i.type) + ' at ' + i.organization, sub: i.role_title || '', at: i.submitted_at, rev: !!i.previous_verified })),
           docs.map((i) => ({ kind: 'document', item: i, type: 'Document', title: C.docType(i.document_type), sub: i.original_name || '', at: i.uploaded_at, rev: false })),
-        ).sort((a, b) => (a.at ? new Date(a.at).getTime() : Infinity) - (b.at ? new Date(b.at).getTime() : Infinity));
+        ).sort((a, b) => deadline(a) - deadline(b) || submitted(a) - submitted(b));
 
         const cap = (list) => (list.length >= 100 ? '100+' : list.length);
         $('#s-acad').innerHTML = `<span class="num">${cap(acad)}</span>`;
@@ -81,6 +83,9 @@
         esc(r.type),
         `<a class="linkbtn" href="${studentsUrl}/${r.item.student.id}"><span class="name">${esc(r.item.student.full_name)}</span></a><span class="sub">${esc(r.item.student.university_id)}</span>`,
         `<span class="name">${esc(r.title)}</span>${r.rev ? ' <span class="tag">Revision</span>' : ''}${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}`,
+        r.item.priority_drive
+          ? `<span class="tag">${esc(TPMS.fmtDT(r.item.priority_drive.deadline))}</span><span class="sub">${esc(r.item.priority_drive.company)} · ${esc(r.item.priority_drive.title)}</span>`
+          : TPMS.dash,
         { html: r.at ? fmtDate(r.at) : TPMS.dash, cls: 'nw' },
         { html: `<button type="button" class="btn btn-secondary btn-sm" data-review="${shown.indexOf(r)}">Review</button>`, cls: 'act' },
       ], items.length ? 'No items match the filters.' : 'Nothing is waiting for review.');

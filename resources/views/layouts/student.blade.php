@@ -28,6 +28,21 @@
   ];
 @endphp
 @include('partials.university', ['area' => 'Student portal', 'home' => route('student.dashboard')])
+@push('before-content')
+  @if (!auth()->user()->hasVerifiedEmail())
+    <section class="card" aria-labelledby="verify-email-title">
+      <h2 id="verify-email-title">Verify your email to apply for drives</h2>
+      <p>Open the link sent to <strong>{{ auth()->user()->email }}</strong> to confirm your address and receive placement updates.</p>
+      @if (session('verification_sent'))
+        <p role="status">A new link has been sent. Check your inbox and spam folder.</p>
+      @endif
+      <form method="post" action="{{ route('verification.send') }}">
+        @csrf
+        <button class="btn btn-secondary" type="submit">Resend verification link</button>
+      </form>
+    </section>
+  @endif
+@endpush
 @push('sidebar-bottom')
   @isset($completeness)
     <a class="profile-progress" href="{{ route('student.dashboard') }}#readiness">

@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\StudentNotices;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(NotificationSent::class, [StudentNotices::class, 'onSent']);
+
         config([
             'sanctum.stateful' => array_values(array_unique(array_filter(array_merge(
                 config('sanctum.stateful', []),

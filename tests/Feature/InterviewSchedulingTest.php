@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Mail\StudentUpdate;
 use App\Models\Application;
+use Illuminate\Support\Facades\Mail;
 use App\Models\Interview;
 use App\Models\PlacementDrive;
 use App\Models\Student;
@@ -65,6 +67,21 @@ class InterviewSchedulingTest extends TestCase
         return ['application_ids' => $ids, 'round' => $round] + $this->timing($hour, $venue);
     }
 
+    public function test_interview_reminder_only_runs_once_before_an_active_slot(): void
+    {
+        Mail::fake();
+        $this->postJson($this->endpoint(), $this->batch([$this->one->id, $this->two->id]))->assertCreated();
+        $this->artisan('tpms:reminders')->assertSuccessful();
+        Mail::assertSent(StudentUpdate::class, 2);
+        $slot = Interview::orderBy('starts_at')->first();
+        $this->travelTo($slot->starts_at->subMinutes(50));
+        $this->artisan('tpms:reminders')->assertSuccessful();
+        $this->artisan('tpms:reminders')->assertSuccessful();
+        Mail::assertSent(StudentUpdate::class, 3);
+        Mail::assertSent(StudentUpdate::class, fn ($m) => $m->hasTo($this->first->user->email)
+            && $m->notice['kind'] === 'interview_reminder' && str_contains($m->render(), 'Hall A'));
+    }
+
     public function test_preview_is_read_only_and_consecutive_slots_follow_selection_order_in_campus_time(): void
     {
         $batch = $this->batch([$this->two->id, $this->one->id]);
@@ -121,6 +138,7 @@ class InterviewSchedulingTest extends TestCase
 
     public function test_an_interrupted_batch_rolls_back_bookings_audit_records_and_notices_together(): void
     {
+        Mail::fake();
         Event::listen('eloquent.creating: '.Interview::class, function (Interview $slot) {
             if ($slot->application_id === $this->two->id) {
                 throw new RuntimeException('Second booking interrupted');
@@ -136,6 +154,7 @@ class InterviewSchedulingTest extends TestCase
         $this->assertDatabaseCount('interviews', 0);
         $this->assertDatabaseCount('notifications', 0);
         $this->assertDatabaseMissing('audit_logs', ['action' => 'interview.scheduled']);
+        Mail::assertNothingSent();
     }
 
     public function test_partial_overlap_for_one_student_rejects_the_whole_batch_across_companies(): void
@@ -175,6 +194,7 @@ class InterviewSchedulingTest extends TestCase
 
     public function test_changes_are_versioned_audited_and_notified_and_cancelled_slots_can_be_reused(): void
     {
+        Mail::fake();
         $id = $this->postJson($this->endpoint(), $this->batch([$this->one->id]))->assertCreated()->json('data.0.id');
         $url = "/api/tpo/interviews/$id";
         $this->patchJson($url, ['version' => 1] + $this->timing('12:00', 'Room 9'))->assertOk()
@@ -183,6 +203,9 @@ class InterviewSchedulingTest extends TestCase
         $this->postJson($url.'/cancel', ['version' => 1, 'reason' => 'Stale request'])->assertConflict();
         $this->postJson($url.'/cancel', ['version' => 2])->assertUnprocessable();
         $this->postJson($url.'/cancel', ['version' => 2, 'reason' => 'Panel unavailable'])->assertOk();
+        Mail::assertSent(StudentUpdate::class, 3);
+        Mail::assertSent(StudentUpdate::class, fn ($m) => $m->notice['kind'] === 'interview_rescheduled');
+        Mail::assertSent(StudentUpdate::class, fn ($m) => $m->notice['kind'] === 'interview_cancelled');
         $this->patchJson($url, ['version' => 3] + $this->timing())->assertConflict();
         $this->getJson($this->endpoint())->assertJsonCount(0, 'data');
         $this->assertDatabaseHas('audit_logs', ['action' => 'interview.rescheduled', 'subject_id' => $id]);

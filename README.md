@@ -39,7 +39,7 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 **Placement drives and recruitment**
 - The TPO manages companies and drives (`DRAFT → PUBLISHED → CLOSED` or `CANCELLED`) with eligibility criteria: graduation year, target departments (all of their divisions), and academic thresholds.
 - An **eligibility engine** evaluates student × drive using **verified academic values only**, returns a reason for every failed or unverified criterion, and is re-evaluated when a student views a drive and again when they apply. Already-placed students are excluded unless the drive explicitly accepts them.
-- Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying requires confirmed identity and date of birth, all required academic records verified, and an approved primary resume.
+- Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying requires a verified sign-in email, confirmed identity and date of birth, all required academic records verified, and an approved primary resume.
 - Students can use **Ready to apply** on the drive list to find open opportunities they can submit now. Each drive shows any unmet thresholds, pending reviews and profile actions with links to the appropriate sections.
 - Applications move through stages: `APPLIED → SHORTLISTED → APTITUDE → TECHNICAL → HR → SELECTED → OFFER_RECEIVED → PLACED`, plus `REJECTED` and `WITHDRAWN`. The TPO can change stages one at a time or in bulk for a drive.
 - The TPO can preview and schedule interviews. Students see their next interview on the dashboard and the full upcoming schedule in **My applications**.
@@ -116,8 +116,8 @@ Prefer to run pieces yourself:
 
 ```bash
 php artisan serve
-php artisan queue:work          # needed for eligible-student notifications
-php artisan schedule:work       # needed to auto-close expired drives
+php artisan queue:work          # sends student placement emails and publishes notices
+php artisan schedule:work       # runs reminders and closes expired drives
 npm run dev                     # or: npm run build
 ```
 
@@ -154,6 +154,11 @@ DB_PASSWORD=
 # Uploaded documents
 TPMS_DOCUMENT_DISK=tpms_local       # must be a private disk
 TPMS_DOCUMENT_MAX_KB=5120
+TPMS_SCAN_UPLOADS=true
+TPMS_CLAMAV_BINARY=clamscan
+
+TPMS_INTERVIEW_REMINDER_MINUTES=60
+TPMS_VERIFICATION_PRIORITY_HOURS=72
 
 # Required by `php artisan db:seed` (it refuses to run without it)
 TPMS_SEED_PASSWORD=
@@ -163,6 +168,12 @@ MAIL_MAILER=log                     # switch to a real mailer in production
 ```
 
 Document rules live in `config/tpms.php`: PDF, JPEG, and PNG only, checked against the **file content** (not the client-supplied name or header), 5 MB by default. Views of someone else's document by `tp_coordinator`, `tpo`, or `hod` are written to the audit log.
+
+### Upload scanning
+
+Install [ClamAV](https://docs.clamav.net/manual/Usage/Scanning.html) on each web server and keep its signature database current with FreshClam. Set `TPMS_CLAMAV_BINARY` to the executable path if `clamscan` is outside the PHP process's PATH. Check that the web service account can read PHP upload temporary files and run the scanner.
+
+All document uploads, including academic proofs, photos, and certificates, are scanned before storage. Uploaded roster CSVs are scanned before import. Detection returns a validation error (422). A scanner error or a 30-second timeout blocks the upload (503). Scanning is mandatory outside local and testing environments. Local development defaults to skipping scans until you set `TPMS_SCAN_UPLOADS=true`. Existing stored files are outside the upload check.
 
 ## Seeded accounts
 
@@ -183,6 +194,7 @@ All seeded accounts use `TPMS_SEED_PASSWORD`. The seed data is for local develop
 | Command | Purpose |
 |---|---|
 | `php artisan tpms:import-master-list {file} {--batch=}` | Import or refresh the student roster from CSV (all-or-nothing) |
+| `php artisan tpms:reminders` | Check drive and interview reminders every five minutes, or run once manually |
 | `php artisan tpms:close-expired-drives` | Close published drives whose application deadline has passed |
 
 `tpms:close-expired-drives` runs **hourly** (registered in `TpoServiceProvider`, no overlap). In production, add the standard Laravel scheduler cron entry:
@@ -244,6 +256,16 @@ Run `php artisan migrate` on an existing installation to create the saved drives
 | Files | `GET /api/documents/{uuid}/download` |
 
 Reject requests take `{"reason_code": "...", "reason": "required for OTHER"}`. Run `php artisan route:list` for the full list.
+
+### Student email verification and updates
+
+Student registration sends a [signed verification link](https://laravel.com/docs/12.x/verification). Students can sign in and prepare their profile while verification is pending. Verification is required for the application review page and submission. Existing students with unverified addresses can resend the link from the student portal. API clients can read `user.email_verified` from `GET /api/me` and request a new link with `POST /api/email/verification-notification`. Open the link while signed in to the corresponding student account. Changing the sign-in email clears its verification.
+
+Set `APP_URL` to the public HTTPS portal URL, configure a working mail transport and sender, and keep the queue worker and scheduler running. The local log mailer records messages in the application log. Active students with verified addresses receive email for new drives, interview bookings, changes and cancellations, individual and bulk recruitment stage updates, and rejected submissions. Rejection details stay in the portal.
+
+The scheduler checks open drives in the final 24 hours and upcoming interviews within `TPMS_INTERVIEW_REMINDER_MINUTES` (default 60). Drive reminders use the current eligibility rules and exclude existing applications, locked profiles and opted-out students. Each deadline or interview version gets one in-app reminder per student. The mail worker rechecks time-sensitive reminders before sending.
+
+The coordinator queue prioritises pending primary resumes and academic records blocking applications to relevant drives closing within `TPMS_VERIFICATION_PRIORITY_HOURS` (default 72). The earliest deadline wins. Ties and other submissions follow oldest-first order. Priority is applied before each 100-item limit.
 
 ### Password reset
 
@@ -363,8 +385,6 @@ The migration `2026_10_20_000001_add_program_department_division_hierarchy` **ca
 ## Known limitations and roadmap
 
 - **S3 / MinIO disk is not configured.** `config/tpms.php` mentions `tpms_s3`, but only `tpms_local` is defined in `config/filesystems.php`. Add the disk (and `composer require league/flysystem-aws-s3-v3`) before setting `TPMS_DOCUMENT_DISK=tpms_s3`.
-- Email verification (`MustVerifyEmail`) is not enabled and should be added before go-live.
-- Virus scanning of uploads (for example ClamAV) is not set up.
 - CGPA is the printed CGPA of the latest verified semester, or else the mean of SGPAs. Credit-weighted CGPA needs subject credits.
 - Corrections to locked records are handled by a coordinator unlock rather than a separate request workflow.
 - The `hod` role is reserved and has no portal yet.

@@ -81,6 +81,10 @@ class ProfileCompletenessService
 
     private function identity(Student $s): array
     {
+        if (! $s->user()->whereNotNull('email_verified_at')->exists()) {
+            return $this->section('INCOMPLETE', 'Verify your sign-in email using the link sent to your inbox.');
+        }
+
         $done = $s->identity_confirmed_at !== null && $s->date_of_birth !== null;
 
         return $this->section($done ? 'COMPLETE' : 'INCOMPLETE', 'Confirm your identity details and add your date of birth.');

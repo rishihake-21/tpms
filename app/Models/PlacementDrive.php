@@ -134,6 +134,16 @@ class PlacementDrive extends Model
         return $this->hasMany(Application::class, 'drive_id');
     }
 
+    public function scopeClosingWithin(Builder $query, int $hours): Builder
+    {
+        return $query->where('status', DriveStatus::PUBLISHED)
+            ->whereHas('company', fn ($q) => $q->where('is_active', true))
+            ->where('application_deadline', '>', now())
+            ->where('application_deadline', '<=', now()->addHours($hours))
+            ->with(['company', 'eligibility', 'branches', 'departments'])
+            ->orderBy('application_deadline')->orderBy('id');
+    }
+
     /** Drives a coordinator may see: already published (or closed) AND targeting their department. */
     public function scopeVisibleToDepartment(Builder $query, int $departmentId): Builder
     {

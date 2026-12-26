@@ -79,6 +79,7 @@ class AuthController extends Controller
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            'email_verified' => $user->hasVerifiedEmail(),
             'role' => $user->role->value,
             'department_id' => $user->department_id,
         ];

@@ -105,6 +105,14 @@ class EligibilityEngine
         return $results;
     }
 
+    public function unappliedCandidates(PlacementDrive $drive): Builder
+    {
+        return $this->candidateQuery($drive)
+            ->whereNull('profile_locked_at')->where('opted_out_of_placement', false)
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->whereDoesntHave('applications', fn ($q) => $q->where('drive_id', $drive->id));
+    }
+
     /** Students a drive is aimed at: its graduation year and every division in its target departments. */
     public function candidateQuery(PlacementDrive $drive): Builder
     {

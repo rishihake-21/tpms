@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Http\Controllers\DocumentDownloadController;
 use App\Http\Controllers\Web\AuthPageController;
+use App\Http\Controllers\Web\EmailVerificationController;
 use App\Http\Controllers\Web\CoordinatorPageController;
 use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\SavedDriveController;
@@ -102,6 +103,15 @@ Route::get('/api/documents/{document}/download', DocumentDownloadController::cla
 | Student Routes
 |--------------------------------------------------------------------------
 */
+
+Route::middleware(['auth', 'role:student'])->group(function () {
+    Route::get('/email/verify', fn () => redirect()->route('student.dashboard'))
+        ->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:3,1')->name('verification.send');
+});
 
 Route::middleware(['auth', 'role:student'])
     ->prefix('student')
@@ -223,7 +233,7 @@ Route::middleware(['auth', 'role:student'])
 
         Route::get('/drives', [StudentDrivePageController::class, 'index'])->name('drives');
         Route::get('/drives/{drive}', [StudentDrivePageController::class, 'show'])->whereNumber('drive')->name('drives.show');
-        Route::get('/drives/{drive}/apply', [StudentDrivePageController::class, 'review'])->whereNumber('drive')->name('drives.apply');
+        Route::get('/drives/{drive}/apply', [StudentDrivePageController::class, 'review'])->whereNumber('drive')->middleware('verified')->name('drives.apply');
 
         /*
         |--------------------------------------------------------------------------

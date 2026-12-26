@@ -24,8 +24,11 @@ use Throwable;
  */
 class DocumentService
 {
-    public function __construct(private AuditLogger $audit, private ReuploadRequestService $reuploads)
-    {
+    public function __construct(
+        private AuditLogger $audit,
+        private ReuploadRequestService $reuploads,
+        private UploadScanner $scanner,
+    ) {
     }
 
     /**
@@ -44,6 +47,8 @@ class DocumentService
         bool $supersedeReplaced = true,
     ): Document {
         $extension = $this->validatedExtension($file);
+        $certificate = in_array($type, [DocumentType::CERT_INTERNSHIP, DocumentType::CERT_EXPERIENCE], true);
+        $this->scanner->check($file, $certificate ? 'certificate' : 'document');
         $disk = config('tpms.documents.disk');
         $uuid = (string) Str::uuid();
         $directory = 'students/' . $student->id . '/' . strtolower($type->value);

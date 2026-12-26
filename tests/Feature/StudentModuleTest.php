@@ -7,6 +7,8 @@ use App\Models\AcademicRecord;
 use App\Models\AuditLog;
 use App\Models\MasterListEntry;
 use App\Services\VerifiedAcademicProfileService;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +31,7 @@ class StudentModuleTest extends TestCase
 
     public function test_registration_requires_an_unclaimed_master_list_entry(): void
     {
+        Notification::fake();
         MasterListEntry::create([
             'university_id' => 'S900', 'full_name' => 'Asha Patil', 'institutional_email' => 'asha@college.test',
             'department_id' => $this->cse->id, 'branch_id' => $this->cseBranch->id,
@@ -39,7 +42,8 @@ class StudentModuleTest extends TestCase
 
         $this->postJson('/api/auth/register', array_merge($payload, ['university_id' => 'NOPE']))->assertStatus(422);
         $this->postJson('/api/auth/register', array_merge($payload, ['email' => 'other@college.test']))->assertStatus(422);
-        $this->postJson('/api/auth/register', $payload)->assertCreated();
+        $this->postJson('/api/auth/register', $payload)->assertCreated()->assertJsonPath('user.email_verified', false);
+        Notification::assertSentTo(\App\Models\User::where('email', $payload['email'])->firstOrFail(), VerifyEmail::class);
         $this->postJson('/api/auth/register', array_merge($payload, ['email' => 'again@college.test']))->assertStatus(422); // already claimed
 
         $this->assertDatabaseHas('students', ['university_id' => 'S900', 'admission_type' => 'LATERAL', 'department_id' => $this->cse->id]);
