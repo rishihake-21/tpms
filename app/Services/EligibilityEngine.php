@@ -88,6 +88,8 @@ class EligibilityEngine
         $policy = PlacementPolicy::current();
         $active = $this->policies->activeByStudent($ids);
 
+        $departmentIds = $drive->targetDepartmentIds();
+
         $results = [];
         foreach ($students as $student) {
             $results[$student->id] = $this->check(
@@ -96,6 +98,7 @@ class EligibilityEngine
                 $this->academics->fromRecords($student, $records->get($student->id, collect())),
                 $policy,
                 $active->get($student->id, collect()),
+                $departmentIds,
             );
         }
 
@@ -114,10 +117,10 @@ class EligibilityEngine
 
     // ------------------------------------------------------------------------------------------------
 
-    private function check(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snap, PlacementPolicy $policy, Collection $active): EligibilityResult
+    private function check(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snap, PlacementPolicy $policy, Collection $active, ?array $departmentIds = null): EligibilityResult
     {
         $checks = [];
-        $departmentIds = $drive->targetDepartmentIds();
+        $departmentIds ??= $drive->targetDepartmentIds();
 
         $checks[] = $this->boolean('graduation_year', 'Graduation year', $drive->graduation_year, $student->graduation_year,
             (int) $student->graduation_year === (int) $drive->graduation_year,
