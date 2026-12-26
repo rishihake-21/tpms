@@ -150,7 +150,7 @@ class PlacementPolicyTest extends TestCase
         $this->assertDatabaseCount('applications', 0);
 
         $this->actingAs($this->tpo)->postJson("/api/tpo/placements/$pending/decline")->assertOk();
-        $this->actingAs($this->student->user)->postJson("/api/student/drives/$id/apply")->assertCreated();
+        $this->actingAs($this->student->user)->postJson("/api/student/drives/$id/apply", $this->consentPayload())->assertCreated();
         $checks = Application::query()->sole()->data_snapshot['eligibility']['checks'];
         $this->assertSame(2, collect($checks)->firstWhere('criterion', 'placement_policy')['policy_version']);
     }
@@ -182,7 +182,7 @@ class PlacementPolicyTest extends TestCase
         $this->actingAs($this->student->user)->getJson($url)->assertJsonPath('data.can_apply', false)->assertSee('9.02 LPA');
         $this->next->update(['ctc_lpa' => '9.02']);
         $this->getJson($url)->assertJsonPath('data.can_apply', true);
-        $id = $this->postJson($url.'/apply')->assertCreated()->json('data.id');
+        $id = $this->postJson($url.'/apply', $this->consentPayload())->assertCreated()->json('data.id');
         Application::findOrFail($id)->update(['stage' => 'SELECTED']);
         $this->actingAs($this->tpo)->postJson("/api/tpo/applications/$id/offer", ['ctc_lpa' => 9.01])
             ->assertUnprocessable()->assertSee('9.02 LPA');

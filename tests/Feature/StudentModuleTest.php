@@ -232,11 +232,12 @@ class StudentModuleTest extends TestCase
             $this->assertNotNull($loginRecord?->expires_at);
             $this->assertLessThan(60, abs(now()->addDays(7)->diffInSeconds($loginRecord->expires_at)));
 
-            $this->withToken($loginToken)->getJson('/api/auth/me')->assertOk();
+            $this->withToken($loginToken)->getJson('/api/me')->assertOk()
+                ->assertJsonPath('user.email', 'token@college.test');
 
             $this->travel(8)->days();
             Auth::forgetGuards();
-            $this->withToken($loginToken)->getJson('/api/auth/me')->assertUnauthorized();
+            $this->withToken($loginToken)->getJson('/api/me')->assertUnauthorized();
 
             $this->travel(2)->days();
             Artisan::call('sanctum:prune-expired', ['--hours' => 24]);

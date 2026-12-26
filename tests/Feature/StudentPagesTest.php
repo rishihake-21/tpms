@@ -10,6 +10,7 @@ use App\Models\PlacementDrive;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\Support\CreatesTpmsFixtures;
@@ -148,6 +149,10 @@ class StudentPagesTest extends TestCase
 
         $student = $this->makeStudent('S599');
         $student->user->createToken('tpms', ['*'], now()->addDays(7));
+        DB::table('sessions')->insert([
+            'id' => 'before-password-reset', 'user_id' => $student->user_id,
+            'payload' => '', 'last_activity' => now()->timestamp,
+        ]);
         $inactive = $this->makeStudent('S598');
         $inactive->user->forceFill(['is_active' => false])->save();
 
@@ -165,26 +170,44 @@ class StudentPagesTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('status');
 
-        $capturedToken = null;
-        Notification::assertSentTo($student->user, ResetPasswordNotification::class, function ($notification) use (&$capturedToken) {
-            $capturedToken = $notification->token;
-            return is_string($capturedToken) && $capturedToken !== '';
-        });
-
-        $this->get(route('password.reset', ['token' => $capturedToken, 'email' => $student->user->email]))
+        Notification::assertSentTo($student->user, ResetPasswordNotification::class);
+        $notification = Notification::sent($student->user, ResetPasswordNotification::class)->sole();
+        $this->get($notification->toMail($student->user)->actionUrl)
             ->assertOk()
-            ->assertSee('Reset password');
+            ->assertSee('Reset password')
+            ->assertSee($student->user->email)
+            ->assertSee($notification->token);
 
-        $this->post(route('password.update'), [
-            'token' => $capturedToken,
+        $reset = [
+            'token' => $notification->token,
             'email' => $student->user->email,
             'password' => 'NewStrongPass99',
             'password_confirmation' => 'NewStrongPass99',
-        ])->assertRedirect(route('login'))
+        ];
+        $this->post(route('password.update'), $reset)->assertRedirect(route('login'))
             ->assertSessionHas('status', 'Password changed.');
 
         $this->assertTrue(Hash::check('NewStrongPass99', $student->user->fresh()->password));
         $this->assertSame(0, $student->user->tokens()->count());
+        $this->assertDatabaseMissing('sessions', ['id' => 'before-password-reset']);
+        $this->post(route('password.update'), $reset)->assertSessionHasErrors('email');
+    }
+
+    public function test_an_expired_password_reset_link_leaves_the_password_and_api_token_unchanged(): void
+    {
+        Notification::fake();
+        $user = $this->makeStudent('S597')->user;
+        $user->createToken('tpms', ['*'], now()->addDays(7));
+        $this->post(route('password.email'), ['email' => $user->email])->assertRedirect();
+        $notification = Notification::sent($user, ResetPasswordNotification::class)->sole();
+
+        $this->travel(config('auth.passwords.users.expire') + 1)->minutes();
+        $this->post(route('password.update'), [
+            'token' => $notification->token, 'email' => $user->email,
+            'password' => 'NewStrongPass99', 'password_confirmation' => 'NewStrongPass99',
+        ])->assertSessionHasErrors('email');
+        $this->assertSame($user->password, $user->fresh()->password);
+        $this->assertSame(1, $user->tokens()->count());
     }
 
     public function test_drive_apply_page_renders_resume_status_and_scopes_visibility(): void

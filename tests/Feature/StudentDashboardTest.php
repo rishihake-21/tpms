@@ -33,7 +33,7 @@ class StudentDashboardTest extends TestCase
             ->assertDontSee('High threshold')->assertDontSee('Expired role')->assertDontSee('Different batch')
             ->assertViewHas('counts', fn ($counts) => $counts['eligible'] === 1 && $counts['all'] === 3);
 
-        $id = $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated()->json('data.id');
+        $id = $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertCreated()->json('data.id');
         Application::findOrFail($id)->update(['stage' => 'TECHNICAL']);
         $this->get(route('student.dashboard', ['tab' => 'shortlisted']))->assertOk()
             ->assertViewHas('counts', fn ($c) => $c['applied'] === 1 && $c['shortlisted'] === 1 && $c['eligible'] === 0)

@@ -56,7 +56,7 @@ class DriveController extends Controller
         $student = $this->currentStudent($request);
         $drive = PlacementDrive::query()->findOrFail($id);
 
-        $application = $applications->apply($student, $drive, $request->user());
+        $application = $applications->apply($student, $drive, $request->user(), (array) $request->post('declarations'));
 
         return response()->json(['data' => [
             'id' => $application->id,

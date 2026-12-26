@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\DocumentDownloadController;
 use App\Http\Controllers\Web\AuthPageController;
 use App\Http\Controllers\Web\CoordinatorPageController;
+use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\SavedDriveController;
 use App\Http\Controllers\Web\StudentPageController;
 use App\Http\Controllers\Web\TpoPageController;
@@ -71,16 +72,12 @@ Route::post('/logout', [AuthPageController::class, 'logout'])
     ->middleware('auth');
 
 
-Route::get('/forgot-password', function () {
-    return view('auth.forgot-password');
-})->name('password.request')->middleware('guest');
-
-
-Route::post('/forgot-password', function (Request $request) {
-    $request->validate(['email' => ['required', 'email']]);
-
-    return back()->with('status', 'Please contact your department T&P Coordinator, TPO, or System Administrator to reset your institutional password.');
-})->name('password.email')->middleware(['guest', 'throttle:auth-login']);
+Route::middleware('guest')->controller(PasswordResetController::class)->group(function () {
+    Route::get('/forgot-password', 'create')->name('password.request');
+    Route::post('/forgot-password', 'send')->middleware('throttle:auth-login')->name('password.email');
+    Route::get('/reset-password/{token}', 'edit')->name('password.reset');
+    Route::post('/reset-password', 'update')->middleware('throttle:auth-login')->name('password.update');
+});
 
 
 /*

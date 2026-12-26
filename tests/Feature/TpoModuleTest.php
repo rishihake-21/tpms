@@ -37,17 +37,6 @@ class TpoModuleTest extends TestCase
         return app(EligibilityEngine::class);
     }
 
-    private function consentPayload(): array
-    {
-        return [
-            'declarations' => [
-                'eligibility' => true,
-                'accuracy' => true,
-                'sharing' => true,
-            ],
-        ];
-    }
-
     // ---- companies and drive lifecycle --------------------------------------------------------------
 
     public function test_company_names_are_unique_case_insensitively_and_drive_lifecycle_locks_criteria(): void
@@ -200,6 +189,29 @@ class TpoModuleTest extends TestCase
 
     // ---- student applications ------------------------------------------------------------------------------
 
+    public function test_each_application_declaration_must_be_accepted_before_any_data_is_written(): void
+    {
+        $student = $this->makeReady($this->makeStudent());
+        $drive = $this->drive();
+        Sanctum::actingAs($student->user);
+        $url = "/api/student/drives/{$drive->id}/apply";
+
+        foreach (['eligibility', 'accuracy', 'sharing'] as $key) {
+            $payload = $this->consentPayload();
+            $payload['declarations'][$key] = false;
+            $this->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors("declarations.$key");
+
+            unset($payload['declarations'][$key]);
+            $this->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors("declarations.$key");
+        }
+
+        $this->postJson($url, ['declarations' => true])->assertUnprocessable();
+        $this->postJson($url.'?'.http_build_query($this->consentPayload()))->assertUnprocessable();
+        $this->assertDatabaseCount('applications', 0);
+        $this->assertDatabaseCount('application_status_history', 0);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'application.created']);
+    }
+
     public function test_student_applies_once_with_a_frozen_snapshot_and_can_withdraw(): void
     {
         $student = $this->makeReady($this->makeStudent('A1'));
@@ -211,7 +223,10 @@ class TpoModuleTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['declarations.eligibility', 'declarations.accuracy', 'declarations.sharing']);
 
-        $id = $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())
+        $payload = $this->consentPayload();
+        $payload['consent'] = ['version' => -1, 'company_name' => 'Client supplied'];
+        $payload['declarations']['unrelated'] = true;
+        $id = $this->postJson("/api/student/drives/{$drive->id}/apply", $payload)
             ->assertCreated()
             ->assertJsonPath('data.stage', 'APPLIED')
             ->json('data.id');
@@ -221,6 +236,8 @@ class TpoModuleTest extends TestCase
         $this->assertEquals(8, $application->data_snapshot['verified_academics']['cgpa']);
         $this->assertSame('ELIGIBLE', $application->data_snapshot['eligibility']['status']);
         $this->assertSame(\App\Services\ApplicationService::CONSENT_VERSION, $application->data_snapshot['consent']['version'] ?? null);
+        $this->assertEquals($this->consentPayload()['declarations'], $application->data_snapshot['consent']['declarations']);
+        $this->assertSame($drive->company_id, $application->data_snapshot['consent']['company_id']);
         $this->assertSame($drive->company->name, $application->data_snapshot['consent']['company_name'] ?? null);
         $this->assertNotEmpty($application->data_snapshot['consent']['accepted_at'] ?? null);
 

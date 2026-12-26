@@ -22,6 +22,9 @@ use Illuminate\Validation\ValidationException;
  */
 class ApplicationService
 {
+    // Increment when the declarations on the application review page change.
+    public const CONSENT_VERSION = 1;
+
     public function __construct(
         private EligibilityEngine $engine,
         private VerifiedAcademicProfileService $academics,
@@ -34,7 +37,7 @@ class ApplicationService
 
     // ---- student side ---------------------------------------------------------------------------
 
-    public function apply(Student $student, PlacementDrive $drive, User $actor): Application
+    public function apply(Student $student, PlacementDrive $drive, User $actor, array $declarations): Application
     {
         $drive->loadMissing('company');
         $student->loadMissing(['department.program', 'division']);
@@ -57,7 +60,7 @@ class ApplicationService
         $verifiedSnapshot = $this->academics->fromRecords($student, $liveRecords);
 
         try {
-            return DB::transaction(function () use ($student, $drive, $actor, $verifiedSnapshot, $liveRecords) {
+            return DB::transaction(function () use ($student, $drive, $actor, $verifiedSnapshot, $liveRecords, $declarations) {
                 // Serialize with offer changes for this student. Other students can still use the drive.
                 $this->policies->lockStudent($student->id);
                 $freshDrive = PlacementDrive::query()->with('company')->sharedLock()->findOrFail($drive->id);
@@ -83,6 +86,17 @@ class ApplicationService
                     ]);
                 }
 
+                // Only students who can apply see these declarations on the review page.
+                $accepted = validator(['declarations' => $declarations], [
+                    'declarations.eligibility' => 'accepted',
+                    'declarations.accuracy' => 'accepted',
+                    'declarations.sharing' => 'accepted',
+                ], [
+                    'declarations.eligibility.accepted' => 'Confirm that you reviewed the eligibility criteria.',
+                    'declarations.accuracy.accepted' => 'Confirm that your profile information is accurate.',
+                    'declarations.sharing.accepted' => 'Confirm that you agree to share your verified profile and approved resume with the company.',
+                ])->validate()['declarations'];
+
                 $now = now();
                 $application = Application::create([
                     'drive_id' => $drive->id,
@@ -92,6 +106,13 @@ class ApplicationService
                     'stage_updated_at' => $now,
                     // Frozen proof of what the decision was based on, even if data changes later.
                     'data_snapshot' => [
+                        'consent' => [
+                            'version' => self::CONSENT_VERSION,
+                            'declarations' => array_map('boolval', $accepted),
+                            'company_id' => $freshDrive->company_id,
+                            'company_name' => $freshDrive->company->name,
+                            'accepted_at' => $now->toIso8601String(),
+                        ],
                         'student' => [
                             'program_code' => $student->department?->program?->code,
                             'department_id' => $student->department_id,

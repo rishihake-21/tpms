@@ -94,7 +94,7 @@ class StudentDriveReadinessTest extends TestCase
         $this->getJson("/api/student/drives/{$drive->id}")->assertOk()
             ->assertJsonPath('data.can_apply', true)->assertJsonPath('data.readiness.status', 'READY');
 
-        $id = $this->postJson("/api/student/drives/{$drive->id}/apply")->assertCreated()->json('data.id');
+        $id = $this->postJson("/api/student/drives/{$drive->id}/apply", $this->consentPayload())->assertCreated()->json('data.id');
         $this->getJson('/api/student/drives')->assertOk()
             ->assertJsonPath('data.0.can_apply', false)->assertJsonPath('data.0.readiness.status', 'APPLIED');
         $this->postJson("/api/student/applications/{$id}/withdraw")->assertOk();

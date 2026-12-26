@@ -27,6 +27,17 @@ trait CreatesDriveFixtures
 
     // ---- fixtures ---------------------------------------------------------------------------------
 
+    private function consentPayload(): array
+    {
+        return [
+            'declarations' => [
+                'eligibility' => true,
+                'accuracy' => true,
+                'sharing' => true,
+            ],
+        ];
+    }
+
     private function verified(Student $s, string $level, ?int $semester, array $values): AcademicRecord
     {
         $doc = Document::create([

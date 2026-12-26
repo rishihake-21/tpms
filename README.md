@@ -245,6 +245,10 @@ Run `php artisan migrate` on an existing installation to create the saved drives
 
 Reject requests take `{"reason_code": "...", "reason": "required for OTHER"}`. Run `php artisan route:list` for the full list.
 
+### Password reset
+
+Use **Forgot Password** on the login page to request a reset link for an active account. Links expire after 60 minutes by default. A successful reset revokes existing API tokens and database sessions. With `MAIL_MAILER=log`, Laravel writes reset emails to the local log. Configure a mail transport for delivery to inboxes.
+
 ### Student drive readiness
 
 The web filter `/student/drives?ready=1` shows only drives with `can_apply=true`. Both `GET /api/student/drives` and `GET /api/student/drives/{id}` return `can_apply` and a `readiness` object. The API list retains its default scope of eligible drives and existing applications before the deadline. Use `?scope=all` to include unmet criteria for targeted drives.
@@ -257,6 +261,14 @@ The web filter `/student/drives?ready=1` shows only drives with `can_apply=true`
 | `readiness.reason` | An explanation for a locked profile or unavailable drive, otherwise null |
 
 `APPLIED` means an application already exists. Read `my_application_stage` on the list or `my_application.stage` on the detail endpoint for the current stage, including withdrawal. Readiness is a preview. The server checks again on submission.
+
+`POST /api/student/drives/{id}/apply` requires all three declarations in the request body. Send them only after the student confirms each statement on the review page.
+
+```json
+{"declarations":{"eligibility":true,"accuracy":true,"sharing":true}}
+```
+
+Missing or declined declarations return HTTP 422 for an otherwise eligible application. The application snapshot records the accepted declarations, their version, the company and the time of acceptance.
 
 ### Placement policy
 
@@ -350,7 +362,6 @@ The migration `2026_10_20_000001_add_program_department_division_hierarchy` **ca
 
 ## Known limitations and roadmap
 
-- **Forgot password is a stub.** The route renders `auth.forgot-password`, which has no view yet, and the `POST` handler has no logic.
 - **S3 / MinIO disk is not configured.** `config/tpms.php` mentions `tpms_s3`, but only `tpms_local` is defined in `config/filesystems.php`. Add the disk (and `composer require league/flysystem-aws-s3-v3`) before setting `TPMS_DOCUMENT_DISK=tpms_s3`.
 - Email verification (`MustVerifyEmail`) is not enabled and should be added before go-live.
 - Virus scanning of uploads (for example ClamAV) is not set up.
