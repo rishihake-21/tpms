@@ -12,6 +12,8 @@ use App\Models\Department;
 use App\Models\Interview;
 use App\Models\PlacementDrive;
 use App\Models\PlacementPolicy;
+use App\Services\UniversityStatsService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,9 +26,18 @@ class TpoPageController extends Controller
         'SELECTED' => 'Selected', 'OFFER_RECEIVED' => 'Offer received', 'PLACED' => 'Placed', 'REJECTED' => 'Rejected', 'WITHDRAWN' => 'Withdrawn',
     ];
 
-    public function dashboard()
+    public function dashboard(Request $request, UniversityStatsService $stats)
     {
-        return view('tpo.dashboard', ['years' => $this->years()]);
+        $request->validate(['graduation_year' => ['nullable', 'integer', 'between:2000,2100']]);
+        $year = $request->filled('graduation_year') ? $request->integer('graduation_year') : null;
+
+        return view('tpo.dashboard', [
+            'years' => $this->years(),
+            'graduationYear' => $year,
+            'stats' => $stats->dashboard($year),
+            'departments' => $stats->summaryBy('department', $year),
+            'companies' => array_slice($stats->companySummary($year), 0, 8),
+        ]);
     }
 
     public function companies()

@@ -27,6 +27,10 @@
 
       <form method="get" action="{{ route('coordinator.reuploads') }}" class="filters">
         <div class="field">
+          <label for="f-gy">Graduation year</label>
+          <input id="f-gy" type="number" name="graduation_year" min="2000" max="2100" value="{{ request('graduation_year') }}">
+        </div>
+        <div class="field">
           <label for="f-status">Status</label>
           <select id="f-status" name="status">
             <option value="">All</option>
@@ -37,7 +41,7 @@
         </div>
         <div class="row">
           <button type="submit" class="btn btn-primary">Filter</button>
-          @if (! empty($status))<a class="btn btn-secondary" href="{{ route('coordinator.reuploads') }}">Reset</a>@endif
+          @if (! empty($status) || request()->filled('graduation_year'))<a class="btn btn-secondary" href="{{ route('coordinator.reuploads') }}">Reset</a>@endif
         </div>
       </form>
 

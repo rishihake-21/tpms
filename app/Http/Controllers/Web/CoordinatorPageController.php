@@ -62,6 +62,7 @@ class CoordinatorPageController extends Controller
 
         return view('coordinator.queue', $this->context($request, 'coordinator.queue', [
             'queue' => $queue,
+            'years' => $this->years($request),
         ]));
     }
 
@@ -72,7 +73,7 @@ class CoordinatorPageController extends Controller
         return view('coordinator.students', $this->context($request, 'coordinator.students', [
             'rows' => $rows,
             'pg' => $pg,
-            'filters' => $request->only(['search', 'division_id', 'semester', 'admission_type', 'only_pending']),
+            'filters' => $request->only(['graduation_year', 'search', 'division_id', 'semester', 'admission_type', 'only_pending']),
             'divisions' => $this->divisions($request),
         ]));
     }
@@ -146,7 +147,7 @@ class CoordinatorPageController extends Controller
         return view('coordinator.applications', $this->context($request, 'coordinator.applications', [
             'rows' => $rows,
             'pg' => $pg,
-            'filters' => $request->only(['drive_id', 'stage', 'division_id', 'search']),
+            'filters' => $request->only(['graduation_year', 'drive_id', 'stage', 'division_id', 'search']),
             'drives' => $this->driveOptions($request),
             'divisions' => $this->divisions($request),
         ]));
@@ -241,6 +242,7 @@ class CoordinatorPageController extends Controller
     {
         $meta = $payload['meta'] ?? $payload;
         $links = $payload['links'] ?? [];
+        $url = fn ($page) => request()->fullUrlWithQuery(['page' => $page]);
 
         return [
             $payload['data'] ?? [],
@@ -248,8 +250,8 @@ class CoordinatorPageController extends Controller
                 'current_page' => (int) ($meta['current_page'] ?? 1),
                 'last_page' => (int) ($meta['last_page'] ?? 1),
                 'total' => (int) ($meta['total'] ?? count($payload['data'] ?? [])),
-                'prev_url' => $links['prev'] ?? $payload['prev_page_url'] ?? null,
-                'next_url' => $links['next'] ?? $payload['next_page_url'] ?? null,
+                'prev_url' => ($links['prev'] ?? $payload['prev_page_url'] ?? null) ? $url($meta['current_page'] - 1) : null,
+                'next_url' => ($links['next'] ?? $payload['next_page_url'] ?? null) ? $url($meta['current_page'] + 1) : null,
             ],
         ];
     }

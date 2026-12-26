@@ -61,6 +61,27 @@ class ApplicantService
 
     // ---- applicant cards ----------------------------------------------------------------------------
 
+    /** Only the names and context shown on the board. Full profiles still use the audited endpoint. */
+    public function recentByStage(Recruiter $recruiter, ?int $driveId): array
+    {
+        return Application::query()->visibleToRecruiter($recruiter)
+            ->when($driveId, fn ($query) => $query->where('drive_id', $driveId))
+            ->where('stage', '<>', ApplicationStage::REJECTED->value)
+            ->select(['id', 'drive_id', 'student_id', 'stage', 'stage_updated_at'])
+            ->with(['student:id,full_name,department_id,graduation_year', 'student.department:id,code', 'drive:id,title'])
+            ->orderByDesc('stage_updated_at')->orderByDesc('id')
+            ->groupLimit(3, 'stage')->get()
+            ->map(fn (Application $application) => [
+                'id' => $application->id,
+                'stage' => $application->stage->value,
+                'name' => $application->student->full_name,
+                'department' => $application->student->department?->code,
+                'year' => $application->student->graduation_year,
+                'role' => $application->drive->title,
+                'updated' => $application->stage_updated_at,
+            ])->all();
+    }
+
     public function index(Request $request, Recruiter $recruiter): LengthAwarePaginator
     {
         $request->validate([

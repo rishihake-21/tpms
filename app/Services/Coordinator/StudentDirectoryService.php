@@ -19,7 +19,10 @@ class StudentDirectoryService
 
     public function directory(Request $request): AnonymousResourceCollection
     {
+        $request->validate(['graduation_year' => ['sometimes', 'integer', 'between:2000,2100']]);
+
         $query = Student::query()
+            ->when($request->filled('graduation_year'), fn ($q) => $q->where('graduation_year', $request->integer('graduation_year')))
             ->inDepartment((int) $request->user()->department_id)
             ->with(['department.program', 'branch', 'division'])
             ->withCount([

@@ -11,10 +11,14 @@ class ReuploadRequestDirectoryService
 {
     public function index(Request $request): LengthAwarePaginator
     {
-        $request->validate(['status' => ['sometimes', 'in:OPEN,FULFILLED,CANCELLED']]);
+        $request->validate([
+            'status' => ['sometimes', 'in:OPEN,FULFILLED,CANCELLED'],
+            'graduation_year' => ['sometimes', 'integer', 'between:2000,2100'],
+        ]);
 
         return ReuploadRequest::query()
-            ->whereHas('student', fn ($s) => $s->where('department_id', (int) $request->user()->department_id))
+            ->whereHas('student', fn ($s) => $s->where('department_id', (int) $request->user()->department_id)
+                ->when($request->filled('graduation_year'), fn ($q) => $q->where('graduation_year', $request->integer('graduation_year'))))
             ->with('student:id,university_id,full_name')
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->latest()->paginate(25)

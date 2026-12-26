@@ -6,8 +6,10 @@ use App\Enums\AdmissionType;
 use App\Enums\Role;
 use App\Models\Department;
 use App\Models\Division;
+use App\Models\MasterListEntry;
 use App\Models\Program;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\MasterListImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -79,12 +81,90 @@ class AdminAcademicStructureTest extends TestCase
         $this->assertSame(2, Division::query()->where('code', 'COMMON-A')->count());
     }
 
+    public function test_dashboard_links_real_gaps_to_filtered_work_and_only_shows_safe_updates(): void
+    {
+        $student = $this->makeStudent('PRIVATE-STUDENT');
+        $unclaimed = MasterListEntry::findOrFail($student->master_list_id)->replicate();
+        $unclaimed->forceFill([
+            'university_id' => 'PRIVATE-ROSTER-ID', 'institutional_email' => 'private@example.test',
+            'claimed_at' => null, 'import_batch' => 'Engineering intake',
+        ])->save();
+        $this->postJson('/api/admin/coordinators', [
+            'name' => 'Coordinator', 'department_id' => $this->cse->id,
+            'email' => 'coord-activity@college.test', 'password' => 'StrongPass1234',
+        ])->assertCreated();
+        app(AuditLogger::class)->record('student.master_list_sync', $student, $student->id, null,
+            ['code' => 'PRIVATE-AUDIT-CODE'], $this->admin);
+        app(AuditLogger::class)->record('program.semester_advanced', $this->cse->program, null,
+            ['current_semester' => 2], ['current_semester' => 3], $this->admin,
+            ['graduation_year' => 2029, 'master_list_ids' => [$student->master_list_id]]);
+
+        $this->actingAs($this->admin, 'web')->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('sanjivani-campus.jpg')
+            ->assertSee('What to do next')
+            ->assertSee('Work in progress')
+            ->assertSee('Programme overview')
+            ->assertSee('Recent updates')
+            ->assertSee('href="#unassigned"', false)
+            ->assertSee('Follow up on 1 pending registration')
+            ->assertSee('href="#pending"', false)
+            ->assertSee('Roster updated · Engineering intake')
+            ->assertSee('Coordinator account created')
+            ->assertSee('Semester advanced · Class of 2029')
+            ->assertDontSee('PRIVATE-STUDENT')
+            ->assertDontSee('PRIVATE-ROSTER-ID')
+            ->assertDontSee('PRIVATE-AUDIT-CODE')
+            ->assertDontSee('coord-activity@college.test')
+            ->assertDontSee('master_list_ids')
+            ->assertViewHas('metrics', fn ($m) => $m['covered'] === 1 && $m['with_roster'] === 1
+                && $m['roster_claimed'] === 1 && $m['roster_total'] === 2);
+    }
+
+    public function test_dashboard_ignores_inactive_departments_and_changes_the_next_steps_as_work_is_completed(): void
+    {
+        Program::where('id', '!=', $this->cse->program_id)->update(['is_active' => false]);
+        Department::where('id', '!=', $this->cse->id)->update(['is_active' => false]);
+        $this->actingAs($this->admin, 'web')->get(route('admin.dashboard'))
+            ->assertOk()->assertSee('Import the first student roster')
+            ->assertSee('href="#unassigned"', false)
+            ->assertViewHas('metrics', fn ($m) => $m['departments_active'] === 1 && $m['roster_total'] === 0);
+
+        $this->makeStudent();
+        Sanctum::actingAs($this->admin);
+        $this->postJson('/api/admin/coordinators', [
+            'name' => 'Coordinator', 'department_id' => $this->cse->id,
+            'email' => 'coord-setup@college.test', 'password' => 'StrongPass1234',
+        ])->assertCreated();
+
+        $this->actingAs($this->admin, 'web')->get(route('admin.dashboard'))
+            ->assertOk()->assertSee('Review semester changes')
+            ->assertDontSee('href="#unassigned"', false)
+            ->assertDontSee('href="#pending"', false)
+            ->assertDontSee('href="#no-roster"', false)
+            ->assertDontSee('Import the first student roster');
+    }
+
+    public function test_dashboard_starts_with_programme_setup_when_there_is_no_active_structure(): void
+    {
+        Department::query()->update(['is_active' => false]);
+        Program::query()->update(['is_active' => false]);
+        $this->actingAs($this->admin, 'web')->get(route('admin.dashboard'))
+            ->assertOk()->assertSee('Set up a programme')
+            ->assertSee('No departments yet')->assertSee('No roster yet')
+            ->assertDontSee('href="#unassigned"', false)
+            ->assertDontSee('Import the first student roster');
+    }
+
     public function test_admin_dashboard_renders_and_deactivating_coordinator_revokes_web_sessions(): void
     {
         $this->actingAs($this->admin, 'web')
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Academic structure');
+            ->assertSee('Academic structure')
+            ->assertSee('Choose programme duration')
+            ->assertSee('Advance semester')
+            ->assertSee('admin-semesters.js');
 
         Sanctum::actingAs($this->admin);
         $created = $this->postJson('/api/admin/coordinators', [
@@ -147,6 +227,107 @@ class AdminAcademicStructureTest extends TestCase
         $this->patchJson("/api/admin/programs/{$btech->id}", [
             'total_semesters' => 6,
         ])->assertStatus(409);
+    }
+
+    public function test_programme_duration_and_department_transfer_respect_semester_limits(): void
+    {
+        foreach ([0, 13, 1.5] as $invalid) {
+            $this->postJson('/api/admin/programs', [
+                'name' => 'Short course', 'code' => 'SHORT', 'total_semesters' => $invalid,
+            ])->assertUnprocessable()->assertJsonValidationErrors('total_semesters');
+        }
+        $short = $this->postJson('/api/admin/programs', [
+            'name' => 'Short course', 'code' => 'short', 'total_semesters' => 1,
+        ])->assertCreated()->assertJsonPath('data.code', 'SHORT')->json('data.id');
+        $this->makeStudent();
+        $this->patchJson("/api/admin/departments/{$this->cse->id}", [
+            'program_id' => $short, 'code' => 'CSE', 'name' => 'Computer Science',
+        ])->assertConflict();
+        $this->assertSame($this->cse->program_id, $this->cse->fresh()->program_id);
+    }
+
+    public function test_semester_advance_syncs_only_the_reviewed_batch_and_is_audited(): void
+    {
+        $student = $this->makeStudent('REG');
+        $lateral = $this->makeStudent('LAT', AdmissionType::LATERAL);
+        $otherDept = $this->makeStudent('ME', AdmissionType::REGULAR, 3, $this->mech);
+        $otherSemester = $this->makeStudent('NEXT', AdmissionType::REGULAR, 4);
+        $locked = $this->makeStudent('LOCK');
+        $locked->forceFill(['profile_locked_at' => now()])->save();
+        $mismatch = $this->makeStudent('MISMATCH');
+        $mismatch->forceFill(['current_semester' => 4])->save();
+        $unclaimed = MasterListEntry::findOrFail($student->master_list_id)->replicate();
+        $unclaimed->forceFill([
+            'university_id' => 'NEW', 'institutional_email' => 'new@college.test', 'claimed_at' => null,
+        ])->save();
+        $otherYear = $unclaimed->replicate();
+        $otherYear->forceFill([
+            'university_id' => 'OTHER', 'institutional_email' => 'other@college.test', 'graduation_year' => 2030,
+        ])->save();
+
+        $url = "/api/admin/programs/{$this->cse->program_id}/semesters";
+        $rows = $this->getJson($url.'?department_id='.$this->cse->id)->assertOk()
+            ->assertJsonCount(3, 'data')->assertJsonMissingPath('data.0.ids')->json('data');
+        $batch = collect($rows)->firstWhere('total', 5);
+        $this->assertSame(3, $batch['eligible']);
+        $this->assertSame(2, $batch['registered']);
+        $this->assertSame(1, $batch['unclaimed']);
+        $this->assertSame(1, $batch['locked']);
+        $this->assertSame(1, $batch['inconsistent']);
+        $body = [
+            'department_id' => $this->cse->id, 'graduation_year' => 2029,
+            'current_semester' => 3, 'preview' => $batch['preview'],
+        ];
+        $this->postJson($url.'/advance', $body + ['next_semester' => 6])->assertUnprocessable();
+        $this->postJson($url.'/advance', $body)->assertOk()->assertJsonPath('data.advanced', 3);
+        $this->postJson($url.'/advance', $body)->assertConflict();
+
+        foreach ([$student, $lateral] as $record) {
+            $this->assertSame(4, $record->fresh()->current_semester);
+            $this->assertDatabaseHas('student_master_list', ['id' => $record->master_list_id, 'current_semester' => 4]);
+        }
+        $this->assertSame(4, $unclaimed->fresh()->current_semester);
+        $this->assertSame(3, $otherYear->fresh()->current_semester);
+        $this->assertSame(3, $otherDept->fresh()->current_semester);
+        $this->assertSame(4, $otherSemester->fresh()->current_semester);
+        $this->assertSame(3, $locked->fresh()->current_semester);
+        $this->assertDatabaseHas('student_master_list', ['id' => $mismatch->master_list_id, 'current_semester' => 3]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $this->admin->id, 'action' => 'program.semester_advanced', 'subject_id' => $this->cse->program_id,
+        ]);
+    }
+
+    public function test_programme_wide_advance_requires_a_fresh_preview_and_stops_at_the_final_semester(): void
+    {
+        $program = $this->cse->program;
+        $program->update(['total_semesters' => 10]);
+        $url = "/api/admin/programs/{$program->id}/semesters";
+        $first = $this->makeStudent('FIRST', AdmissionType::REGULAR, 9);
+        $body = ['graduation_year' => 2029, 'current_semester' => 9];
+        $preview = $this->getJson($url)->assertOk()->json('data.0.preview');
+        $second = $this->makeStudent('SECOND', AdmissionType::REGULAR, 9, $this->mech);
+        $this->postJson($url.'/advance', $body + ['preview' => $preview])->assertConflict();
+        $this->assertSame(9, $first->fresh()->current_semester);
+
+        $preview = $this->getJson($url)->assertOk()->json('data.0.preview');
+        $this->postJson($url.'/advance', $body + ['preview' => $preview])->assertOk()->assertJsonPath('data.advanced', 2);
+        $this->assertSame(10, $second->fresh()->current_semester);
+        $preview = $this->getJson($url)->assertJsonPath('data.0.next_semester', null)
+            ->assertJsonPath('data.0.eligible', 0)->json('data.0.preview');
+        $this->postJson($url.'/advance', [
+            'current_semester' => 10, 'graduation_year' => 2029, 'preview' => $preview,
+        ])->assertConflict();
+        $this->assertSame(10, $first->fresh()->current_semester);
+    }
+
+    public function test_semester_workflow_is_limited_to_system_admins_and_active_departments(): void
+    {
+        $url = "/api/admin/programs/{$this->cse->program_id}/semesters";
+        $this->mech->update(['is_active' => false]);
+        $this->getJson($url.'?department_id='.$this->mech->id)->assertUnprocessable();
+        Sanctum::actingAs($this->makeCoordinator());
+        $this->getJson($url)->assertForbidden();
+        $this->postJson($url.'/advance', [])->assertForbidden();
     }
 
     public function test_master_list_importer_enforces_each_programmes_total_semesters(): void

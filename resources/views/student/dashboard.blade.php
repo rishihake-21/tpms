@@ -20,30 +20,15 @@
   $tabUrl = fn ($name) => route('student.dashboard', ['day' => $filters['day'] ?? null, 'tab' => $name]).'#placement-drives';
 @endphp
 <div class="student-overview">
-  <div class="welcome">
-    <div class="welcome-copy">
-      <p class="date">{!! U::icon('calendar', 'sm') !!} {{ $today->format('l, j F Y') }}</p>
-      <h1>Welcome, {{ $first }}</h1>
-      <p class="program">
-        {{ $student['department']['program']['name'] ?? 'Programme' }} <b>·</b> {{ $student['department']['name'] ?? 'Department' }}
-        <span class="cohort"><b>·</b> Class of {{ $student['graduation_year'] }}</span>
-      </p>
-    </div>
-    <div class="campus" aria-hidden="true">
-      <img class="grounds" src="{{ asset('student-ui/sanjivani-campus.jpg') }}" alt="" fetchpriority="high" width="3600" height="2400">
-      <img class="building" src="{{ asset('student-ui/sanjivani-building.jpg') }}" alt="" width="2074" height="1612">
-    </div>
-  </div>
-  <section class="overview-stats" aria-label="Placement overview">
-    @foreach ([
+  <x-ui.campus-overview :first="$first" :today="$today" :metrics="[
       ['Eligible drives', $counts['eligible'], 'brief', $tabUrl('eligible')],
       ['Applications', $counts['applied'], 'file', route('student.applications')],
       ['Shortlisted', $counts['shortlisted'], 'shortlist', $tabUrl('shortlisted')],
       ['Interviews', $interviewCount, 'calendar', route('student.applications').'#interviews'],
-    ] as [$label, $value, $icon, $url])
-      <a href="{{ $url }}"><i>{!! U::icon($icon) !!}</i><span>{{ $label }}<b>{{ $value }}</b></span></a>
-    @endforeach
-  </section>
+    ]">
+    {{ $student['department']['program']['name'] ?? 'Programme' }} <b>·</b> {{ $student['department']['name'] ?? 'Department' }}
+    <span class="cohort"><b>·</b> Class of {{ $student['graduation_year'] }}</span>
+  </x-ui.campus-overview>
   @unless ($canApply)
     <a class="readiness-link" href="#readiness">{!! U::icon('info', 'sm') !!} {{ $locked ? 'Your profile is locked' : 'You cannot apply yet' }} · Review application readiness</a>
   @endunless

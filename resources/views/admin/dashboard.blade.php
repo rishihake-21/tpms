@@ -1,87 +1,40 @@
 @extends('layouts.admin')
 
-@section('title', 'System Admin Dashboard')
+@section('title', 'Dashboard')
 @section('nav', 'dashboard')
+@include('partials.placement-dashboard', ['area' => 'System Admin', 'role' => 'admin'])
 
 @push('styles')
-<style>
-  .admin-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
-  .admin-main-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(300px,5fr);gap:24px;align-items:start}
-  .admin-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-  .admin-filters .field{min-width:170px;flex:1}
-  .admin-filters .field.search{min-width:220px;flex:2}
-  .admin-inline-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
-  .admin-inline-form .field{flex:1;min-width:180px}
-  .admin-note{padding:12px 14px;border:1px solid var(--border);border-radius:4px;background:var(--bg-canvas);color:var(--text-muted);font-size:13px}
-  .admin-status{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:12px}
-  .admin-status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-  .admin-status.active{color:var(--ok-fg)}
-  .admin-status.inactive{color:var(--text-muted)}
-  .admin-coverage-name{font-weight:600}
-  .admin-dialog{width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--border);border-radius:8px;background:var(--bg-surface);color:var(--text)}
-  .admin-dialog::backdrop{background:rgba(30,36,45,.48)}
-  .admin-dialog[open]{display:block}
-  .admin-dialog-head,.admin-dialog-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px}
-  .admin-dialog-head{border-bottom:1px solid var(--border)}
-  .admin-dialog-head h2{font:700 18px/1.3 var(--font)}
-  .admin-dialog-body{padding:22px;overflow-y:auto;max-height:calc(100dvh - 180px)}
-  .admin-dialog-foot{border-top:1px solid var(--border);justify-content:flex-end}
-  .admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-  .admin-form-grid .full{grid-column:1/-1}
-  .admin-dialog .field{display:flex;flex-direction:column;gap:6px;min-width:0}
-  .admin-dialog .field label,.admin-form-grid>div>label{font:600 13px var(--font)}
-  .admin-dialog input:not([type=checkbox]),.admin-dialog select,.admin-import-form input[type=file],.admin-import-form input[type=text]{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:4px;background:var(--bg-surface)}
-  .admin-dialog .hint,.admin-import-form .hint{font-size:12px;color:var(--text-muted)}
-  .admin-dialog .err{display:block;color:var(--no-fg);font-size:12px}
-  .admin-dialog .field.bad input,.admin-dialog .field.bad select{border-color:var(--no-fg)}
-  .admin-import-form{display:grid;gap:14px}
-  .admin-import-result{margin-top:12px}
-  .admin-section-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-  .admin-section-intro h3{font:700 15px/1.3 var(--font)}
-  .admin-section-intro p{margin-top:5px;color:var(--text-muted);font-size:13px}
-  .admin-account-cell b{display:block;font-weight:600}
-  .admin-account-cell .sub{display:block;color:var(--text-muted);font-size:12px}
-  .admin-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-  .admin-structure-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
-  .admin-structure-layout>section{min-width:0}
-  .admin-structure-layout .tbl-wrap{max-width:100%}
-  .admin-structure-layout .tbl{min-width:560px}
-  .admin-structure-layout .admin-actions .btn{padding:6px 8px;font-size:12px}
-  .admin-structure-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .admin-structure-head h3{font:700 15px/1.3 var(--font)}
-  .admin-structure-head p{margin-top:5px;color:var(--text-muted);font-size:13px}
-  @@container ct (max-width:900px){.admin-main-grid,.admin-structure-layout{grid-template-columns:minmax(0,1fr)}.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @@container ct (max-width:560px){.admin-stat-grid{grid-template-columns:minmax(0,1fr)}.admin-form-grid{grid-template-columns:minmax(0,1fr)}.admin-form-grid .full{grid-column:auto}.admin-dialog-head,.admin-dialog-body{padding:16px}.admin-dialog-foot{padding:14px 16px}}
-</style>
+<link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}">
+@endpush
+
+@push('topbar')
+  <details class="admin-shortcuts">
+    <summary><svg class="icon sm" aria-hidden="true"><use href="#i-plus"/></svg> Quick actions</summary>
+    <div>
+      <button type="button" data-quick-program>Add programme</button>
+      <button type="button" data-add-coordinator>Add coordinator</button>
+      <a href="#master-list">Import master list</a>
+      <a href="#semesters">Advance semester</a>
+    </div>
+  </details>
 @endpush
 
 @section('content')
-  <x-ui.page-header title="System administration" meta="Manage programmes, departments, divisions, coordinator accounts and the official student master-list roster.">
-    <button type="button" class="btn btn-primary" data-add-coordinator>
-      <svg class="icon sm" aria-hidden="true"><use href="#i-plus"/></svg>
-      Add coordinator
-    </button>
-    <a class="btn btn-secondary" href="#master-list">Import master list</a>
-  </x-ui.page-header>
-
   <div id="admin-page-error" aria-live="polite"></div>
+  @include('admin.overview')
 
-  <div class="admin-stat-grid" aria-label="System administration metrics">
-    <div class="stat"><span class="cap">Active departments</span><div class="v" id="s-active-departments">&ndash;</div><span class="meta" id="s-total-departments"></span></div>
-    <div class="stat"><span class="cap">Active coordinators</span><div class="v" id="s-active-coordinators">&ndash;</div><span class="meta">Department assignments in force</span></div>
-    <div class="stat"><span class="cap">Inactive coordinators</span><div class="v" id="s-inactive-coordinators">&ndash;</div><span class="meta">Historical accounts retained</span></div>
-    <div class="stat"><span class="cap">Active divisions</span><div class="v" id="s-active-divisions">&ndash;</div><span class="meta">Across all departments</span></div>
-    <div class="stat"><span class="cap">Master-list entries</span><div class="v" id="s-roster-total">&ndash;</div><span class="meta">Official roster records</span></div>
-    <div class="stat"><span class="cap">Awaiting registration</span><div class="v" id="s-roster-unclaimed">&ndash;</div><span class="meta">Roster records not claimed yet</span></div>
-    <div class="stat"><span class="cap">Claimed roster entries</span><div class="v" id="s-roster-claimed">&ndash;</div><span class="meta">Claim timestamp is recorded</span></div>
-  </div>
-
-  <x-ui.card id="structure" title="Academic structure">
-    <p class="meta" style="margin-bottom:18px">Manage programmes, departments, and divisions. One T&P coordinator is assigned per department, and that coordinator covers every division under it. Records are deactivated rather than deleted.</p>
+  <a class="admin-return" href="#dashboard" hidden><svg class="icon sm" aria-hidden="true"><use href="#i-prev"/></svg> Dashboard</a>
+  <x-ui.card id="structure" title="Academic structure" data-admin-view hidden>
+    <nav class="admin-tabs" aria-label="Academic structure">
+      <a href="#structure">Programmes <span>{{ $metrics['programs_total'] }}</span></a>
+      <a href="#departments">Departments <span>{{ $departmentRows->count() }}</span></a>
+      <a href="#divisions">Divisions</a>
+    </nav>
     <div class="admin-structure-layout">
-      <section aria-labelledby="admin-programs-title">
+      <section data-structure="structure" aria-labelledby="admin-programs-title">
         <div class="admin-structure-head admin-section-intro">
-          <div><h3 id="admin-programs-title">Programmes</h3><p>BBA, MBA, B.Tech, M.Tech, and integrated programmes.</p></div>
+          <div><h3 id="admin-programs-title">Programmes</h3><p>Set the semester count first, then add departments and divisions.</p></div>
           <button type="button" class="btn btn-primary" id="add-program">Add programme</button>
         </div>
         <div class="tbl-wrap"><table class="tbl" data-cols='["Programme","Semesters","Departments","Status","Actions"]'>
@@ -89,9 +42,15 @@
           <tbody id="program-admin-rows"><tr><td colspan="5"><div class="skel" style="width:60%"></div></td></tr></tbody>
         </table></div>
       </section>
-      <section aria-labelledby="admin-departments-title">
+      <section data-structure="departments" aria-labelledby="admin-departments-title">
         <div class="admin-structure-head admin-section-intro">
-          <div><h3 id="admin-departments-title">Departments</h3><p>Coordinator assignments are made at this level.</p></div>
+          <div><h3 id="admin-departments-title">Departments</h3>
+            @if ($catalogue->contains('departments', 0))
+              <p>Programmes without active departments · {{ $catalogue->where('departments', 0)->implode('name', ', ') }}</p>
+            @else
+              <p>Coordinator assignments are made at this level.</p>
+            @endif
+          </div>
           <button type="button" class="btn btn-primary" id="add-department">Add department</button>
         </div>
         <div class="tbl-wrap"><table class="tbl" data-cols='["Department","Programme","Divisions","Status","Actions"]'>
@@ -99,11 +58,14 @@
           <tbody id="department-admin-rows"><tr><td colspan="5"><div class="skel" style="width:60%"></div></td></tr></tbody>
         </table></div>
       </section>
-      <section aria-labelledby="admin-divisions-title">
+      <section data-structure="divisions" aria-labelledby="admin-divisions-title">
         <div class="admin-structure-head admin-section-intro">
-          <div><h3 id="admin-divisions-title">Divisions / sections</h3><p>Examples: SY CSE-A, SY CSE-B, DSY CSE-B.</p></div>
+          <div><h3 id="admin-divisions-title">Divisions / sections</h3><p>{{ $metrics['divisions_active'] }} active divisions across all departments.</p></div>
           <button type="button" class="btn btn-primary" id="add-division">Add division</button>
         </div>
+        @if ($departmentOptions->contains('active_divisions_count', 0))
+          <p class="admin-note">Departments without divisions · {{ $departmentOptions->where('active_divisions_count', 0)->map(fn ($d) => $d['program_code'].' '.$d['code'])->implode(', ') }}</p>
+        @endif
         <div class="admin-filters">
           <div class="field search"><label for="division-search">Search divisions</label><input id="division-search" type="search" placeholder="Division name or code"></div>
           <div class="field"><label for="division-filter-department">Department</label><select id="division-filter-department"><option value="">All departments</option></select></div>
@@ -117,98 +79,102 @@
     </div>
   </x-ui.card>
 
-  <div class="stack">
-    <x-ui.card id="coordinators" title="Coordinator accounts">
-      <x-slot:actions>
-        <button type="button" class="btn btn-primary" data-add-coordinator>
-          <svg class="icon sm" aria-hidden="true"><use href="#i-plus"/></svg> Add account
-        </button>
-      </x-slot:actions>
-      <p class="meta" style="margin-bottom:16px">One active coordinator per department. Replacing a coordinator requires deactivating the existing account first.</p>
-      <div class="admin-filters">
-        <div class="field search">
-          <label for="coord-search">Search accounts</label>
-          <input id="coord-search" type="search" placeholder="Name, email or employee ID">
-        </div>
-        <div class="field">
-          <label for="coord-filter-department">Department</label>
-          <select id="coord-filter-department">
-            <option value="">All departments</option>
-            @foreach ($departments as $department)
-              <option value="{{ $department->id }}">{{ $department->program?->name }} &middot; {{ $department->code }} — {{ $department->name }}</option>
-            @endforeach
-          </select>
-        </div>
-        <div class="field">
-          <label for="coord-filter-status">Account status</label>
-          <select id="coord-filter-status">
-            <option value="">All accounts</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </div>
+  @include('admin.semesters')
+
+  <x-ui.card id="coordinators" title="Coordinator accounts" data-admin-view hidden>
+    <x-slot:actions>
+      <button type="button" class="btn btn-primary" data-add-coordinator>
+        <svg class="icon sm" aria-hidden="true"><use href="#i-plus"/></svg> Add account
+      </button>
+    </x-slot:actions>
+    <p class="meta" style="margin-bottom:16px">{{ $metrics['coordinators_active'] }} active · {{ $metrics['coordinators_inactive'] }} inactive. Deactivate the current coordinator before assigning a replacement.</p>
+    <div class="admin-filters">
+      <div class="field search">
+        <label for="coord-search">Search accounts</label>
+        <input id="coord-search" type="search" placeholder="Name, email or employee ID">
       </div>
-      <div class="tbl-wrap">
-        <table class="tbl" data-cols='["Coordinator","Department","Employee / title","Status","Actions"]'>
-          <thead><tr><th>Coordinator</th><th>Department</th><th>Employee / title</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
-          <tbody id="coordinator-rows"><tr><td colspan="5"><div class="skel" style="width:60%"></div></td></tr></tbody>
-        </table>
+      <div class="field">
+        <label for="coord-filter-department">Department</label>
+        <select id="coord-filter-department">
+          <option value="">All departments</option>
+          @foreach ($departmentRows as $department)
+            <option value="{{ $department['id'] }}">{{ $department['program_name'] }} &middot; {{ $department['code'] }} — {{ $department['name'] }}</option>
+          @endforeach
+        </select>
       </div>
-    </x-ui.card>
-
-    <div class="admin-main-grid">
-      <x-ui.card id="department-coverage" title="Department coverage">
-        <p class="meta" style="margin-bottom:14px">Shows whether each department has an active coordinator. No student marks, experience documents or placement details are exposed here.</p>
-        <div class="tbl-wrap">
-          <table class="tbl" data-cols='["Department","Programme","Active divisions","Coordinator","Coverage"]'>
-            <thead><tr><th>Department</th><th>Programme</th><th>Active divisions</th><th>Coordinator</th><th>Coverage</th></tr></thead>
-            <tbody id="coverage-rows"><tr><td colspan="5"><div class="skel" style="width:60%"></div></td></tr></tbody>
-          </table>
-        </div>
-      </x-ui.card>
-
-      <div class="stack">
-        <x-ui.card id="master-list" title="Student master-list import">
-          <div class="admin-section-intro">
-            <div>
-              <h3>Import the official roster</h3>
-              <p>CSV import is all-or-nothing: any invalid row rejects the entire file.</p>
-            </div>
-            <button type="button" class="btn btn-secondary" id="download-csv-template">Download CSV template</button>
-          </div>
-          <form id="master-list-form" class="admin-import-form" enctype="multipart/form-data" novalidate>
-            <div class="field" data-field="file">
-              <label for="master-list-file">CSV file <span aria-hidden="true">*</span></label>
-              <input id="master-list-file" name="file" data-f="file" type="file" accept=".csv,.txt,text/csv,text/plain" required>
-              <span class="hint">CSV or TXT, maximum 5 MB. Use the provided header row exactly.</span>
-              <span class="err" role="alert" hidden></span>
-            </div>
-            <div class="field" data-field="batch">
-              <label for="master-list-batch">Import batch label (optional)</label>
-              <input id="master-list-batch" name="batch" data-f="batch" type="text" maxlength="60" placeholder="e.g. 2026-semester-rollover">
-              <span class="err" role="alert" hidden></span>
-            </div>
-            <button type="submit" class="btn btn-primary" id="master-list-submit">Validate and import CSV</button>
-          </form>
-          <div id="master-list-result" class="admin-import-result" aria-live="polite"></div>
-        </x-ui.card>
-
-        <x-ui.card id="recent-batches" title="Recent import batches">
-          <div class="tbl-wrap">
-            <table class="tbl" data-cols='["Batch","Roster rows","Last updated"]'>
-              <thead><tr><th>Batch</th><th>Roster rows</th><th>Last updated</th></tr></thead>
-              <tbody id="batch-rows"><tr><td colspan="3"><div class="skel" style="width:60%"></div></td></tr></tbody>
-            </table>
-          </div>
-          <p class="meta" style="margin-top:12px">Rows are grouped by the batch label recorded on the roster. Unlabelled imports are not listed here.</p>
-        </x-ui.card>
+      <div class="field">
+        <label for="coord-filter-status">Account status</label>
+        <select id="coord-filter-status">
+          <option value="">All accounts</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
       </div>
     </div>
+    <div class="tbl-wrap">
+      <table class="tbl" data-cols='["Coordinator","Department","Employee / title","Status","Actions"]'>
+        <thead><tr><th>Coordinator</th><th>Department</th><th>Employee / title</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody id="coordinator-rows"><tr><td colspan="5"><div class="skel" style="width:60%"></div></td></tr></tbody>
+      </table>
+    </div>
+  </x-ui.card>
 
-    <x-ui.card title="System admin access boundary">
-      <div class="admin-note">
-        This dashboard manages the academic hierarchy, coordinator-account lifecycle and student master-list administration. Student academic records, experience certificates and placement records remain under their dedicated T&amp;P and TPO workflows.
+  <x-ui.card id="department-coverage" title="Department coverage" data-admin-view hidden>
+    <x-slot:actions><a class="btn btn-secondary" href="#master-list">Import master list</a></x-slot:actions>
+    <div class="admin-filters">
+      <div class="field">
+        <label for="coverage-filter">Show departments</label>
+        <select id="coverage-filter">
+          <option value="department-coverage">All departments</option>
+          <option value="unassigned">Without an active coordinator</option>
+          <option value="no-roster">Without a roster</option>
+          <option value="pending">With pending registrations</option>
+        </select>
       </div>
+      <p class="meta" role="status" id="coverage-summary"></p>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl" data-cols='["Department","Programme","Active divisions","Coordinator","Registered","Pending","Coverage"]'>
+        <thead><tr><th>Department</th><th>Programme</th><th>Active divisions</th><th>Coordinator</th><th>Registered</th><th>Pending</th><th>Coverage</th></tr></thead>
+        <tbody id="coverage-rows"><tr><td colspan="7"><div class="skel" style="width:60%"></div></td></tr></tbody>
+      </table>
+    </div>
+  </x-ui.card>
+
+  <div class="admin-main-grid" data-admin-view id="master-list" hidden>
+    <x-ui.card title="Student master-list import">
+      <div class="admin-section-intro">
+        <div>
+          <h3>Import the official roster</h3>
+          <p>Use current semester numbers. If any row is invalid, the entire file is rejected.</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="download-csv-template">Download CSV template</button>
+      </div>
+      <form id="master-list-form" class="admin-import-form" enctype="multipart/form-data" novalidate>
+        <div class="field" data-field="file">
+          <label for="master-list-file">CSV file <span aria-hidden="true">*</span></label>
+          <input id="master-list-file" name="file" data-f="file" type="file" accept=".csv,.txt,text/csv,text/plain" required>
+          <span class="hint">CSV or TXT, maximum 5 MB. Use the provided header row exactly.</span>
+          <span class="err" role="alert" hidden></span>
+        </div>
+        <div class="field" data-field="batch">
+          <label for="master-list-batch">Import batch label (optional)</label>
+          <input id="master-list-batch" name="batch" data-f="batch" type="text" maxlength="60" placeholder="e.g. 2026-semester-rollover">
+          <span class="err" role="alert" hidden></span>
+        </div>
+        <button type="submit" class="btn btn-primary" id="master-list-submit">Validate and import CSV</button>
+      </form>
+      <div id="master-list-result" class="admin-import-result" aria-live="polite"></div>
+    </x-ui.card>
+
+    <x-ui.card id="recent-batches" title="Recent import batches">
+      <div class="tbl-wrap">
+        <table class="tbl" data-cols='["Batch","Roster rows","Last updated"]'>
+          <thead><tr><th>Batch</th><th>Roster rows</th><th>Last updated</th></tr></thead>
+          <tbody id="batch-rows"><tr><td colspan="3"><div class="skel" style="width:60%"></div></td></tr></tbody>
+        </table>
+      </div>
+      <p class="meta" style="margin-top:12px">Rows are grouped by the batch label recorded on the roster. Unlabelled imports are not listed here.</p>
     </x-ui.card>
   </div>
 
@@ -282,12 +248,25 @@
 </dialog>
 
 <dialog id="program-dialog" class="admin-dialog" aria-labelledby="program-dialog-title">
-  <form id="program-form" novalidate>
+  <form id="program-form">
     <div class="admin-dialog-head"><div><h2 id="program-dialog-title">Add programme</h2><p class="meta" id="program-dialog-subtitle">Create a university programme.</p></div><button type="button" class="icon-btn" data-close-program aria-label="Close programme form">&times;</button></div>
     <div class="admin-dialog-body"><div class="admin-form-grid">
+      <div class="full" data-summary role="alert"></div>
       <div class="field" data-field="name"><label for="program-name">Programme name <span aria-hidden="true">*</span></label><input id="program-name" name="name" data-f="name" type="text" maxlength="120" required><span class="err" role="alert" hidden></span></div>
-      <div class="field" data-field="code"><label for="program-code">Programme code <span aria-hidden="true">*</span></label><input id="program-code" name="code" data-f="code" type="text" maxlength="20" pattern="[A-Za-z0-9_-]+" placeholder="e.g. BTECH" required><span class="hint">Saved in uppercase.</span><span class="err" role="alert" hidden></span></div>
-      <div class="field" data-field="total_semesters"><label for="program-semesters">Total semesters <span aria-hidden="true">*</span></label><input id="program-semesters" name="total_semesters" data-f="total_semesters" type="number" min="1" max="12" value="8" required><span class="hint">e.g. 4 (MBA/M.Tech), 6 (BBA), 8 (B.Tech), 10 (Integrated).</span><span class="err" role="alert" hidden></span></div>
+      <div class="field" data-field="code"><label for="program-code">Programme code <span aria-hidden="true">*</span></label><input id="program-code" name="code" data-f="code" type="text" maxlength="20" pattern="[A-Za-z0-9_\-]+" placeholder="e.g. BTECH" required><span class="hint">Saved in uppercase.</span><span class="err" role="alert" hidden></span></div>
+      <div class="field full" data-field="total_semesters">
+        <label for="program-semesters">Total semesters <span aria-hidden="true">*</span></label>
+        <select id="program-semesters" name="total_semesters" data-f="total_semesters" required aria-describedby="program-hint">
+          <option value="">Choose programme duration</option>
+          @foreach (range(\App\Models\Program::MIN_SEMESTERS, \App\Models\Program::MAX_SEMESTERS) as $count)
+            <option value="{{ $count }}">{{ $count }} {{ Str::plural('semester', $count) }}</option>
+          @endforeach
+        </select>
+        <span class="hint" id="program-hint">MBA and M.Tech typically have 4 semesters, BBA 6, B.Tech 8 and integrated programmes 10.</span>
+        <span class="err" role="alert" hidden></span>
+      </div>
+      <div class="full" id="program-range" aria-live="polite"></div>
+      <p class="admin-note full">This sets the final semester. To move students forward, use Advance semester after saving.</p>
     </div></div>
     <div class="admin-dialog-foot"><button type="button" class="btn btn-secondary" data-close-program>Cancel</button><button type="submit" class="btn btn-primary" id="program-save">Create programme</button></div>
   </form>
@@ -297,9 +276,10 @@
   <form id="department-form" novalidate>
     <div class="admin-dialog-head"><div><h2 id="department-dialog-title">Add department</h2><p class="meta" id="department-dialog-subtitle">Create a department within a programme.</p></div><button type="button" class="icon-btn" data-close-department aria-label="Close department form">&times;</button></div>
     <div class="admin-dialog-body"><div class="admin-form-grid">
+      <div class="full" data-summary role="alert"></div>
       <div class="field full" data-field="program_id"><label for="department-program">Programme <span aria-hidden="true">*</span></label><select id="department-program" name="program_id" data-f="program_id" required><option value="">Choose an active programme</option></select><span class="err" role="alert" hidden></span></div>
       <div class="field" data-field="name"><label for="department-name">Department name <span aria-hidden="true">*</span></label><input id="department-name" name="name" data-f="name" type="text" maxlength="120" required><span class="err" role="alert" hidden></span></div>
-      <div class="field" data-field="code"><label for="department-code">Department code <span aria-hidden="true">*</span></label><input id="department-code" name="code" data-f="code" type="text" maxlength="20" pattern="[A-Za-z0-9_-]+" placeholder="e.g. CSE" required><span class="hint">Unique within the selected programme. Letters, numbers, hyphens and underscores; saved in uppercase.</span><span class="err" role="alert" hidden></span></div>
+      <div class="field" data-field="code"><label for="department-code">Department code <span aria-hidden="true">*</span></label><input id="department-code" name="code" data-f="code" type="text" maxlength="20" pattern="[A-Za-z0-9_\-]+" placeholder="e.g. CSE" required><span class="hint">Unique within the selected programme. Letters, numbers, hyphens and underscores; saved in uppercase.</span><span class="err" role="alert" hidden></span></div>
     </div></div>
     <div class="admin-dialog-foot"><button type="button" class="btn btn-secondary" data-close-department>Cancel</button><button type="submit" class="btn btn-primary" id="department-save">Create department</button></div>
   </form>
@@ -312,7 +292,7 @@
       <div class="field full" data-field="department_id" id="division-department-field"><label for="division-department">Parent department <span aria-hidden="true">*</span></label><select id="division-department" name="department_id" data-f="department_id" required><option value="">Choose an active department</option></select><span class="err" role="alert" hidden></span></div>
       <div class="field full" id="division-current-department-field" hidden><label>Parent department</label><p class="admin-note" id="division-current-department"></p><span class="hint">The parent department cannot be changed after creation.</span></div>
       <div class="field" data-field="name"><label for="division-name">Division name <span aria-hidden="true">*</span></label><input id="division-name" name="name" data-f="name" type="text" maxlength="120" placeholder="e.g. SY CSE-A" required><span class="err" role="alert" hidden></span></div>
-      <div class="field" data-field="code"><label for="division-code">Division code <span aria-hidden="true">*</span></label><input id="division-code" name="code" data-f="code" type="text" maxlength="30" pattern="[A-Za-z0-9_-]+" placeholder="e.g. SYCSE-A" required><span class="hint">Unique within the selected department; saved in uppercase.</span><span class="err" role="alert" hidden></span></div>
+      <div class="field" data-field="code"><label for="division-code">Division code <span aria-hidden="true">*</span></label><input id="division-code" name="code" data-f="code" type="text" maxlength="30" pattern="[A-Za-z0-9_\-]+" placeholder="e.g. SYCSE-A" required><span class="hint">Unique within the selected department; saved in uppercase.</span><span class="err" role="alert" hidden></span></div>
     </div></div>
     <div class="admin-dialog-foot"><button type="button" class="btn btn-secondary" data-close-division>Cancel</button><button type="submit" class="btn btn-primary" id="division-save">Create division</button></div>
   </form>
@@ -320,18 +300,18 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/admin-semesters.js') }}"></script>
 <script>
 (function () {
   'use strict';
 
   const { $, api, esc, fillRows, toast, flash, fail, fmtDT, notice, clearErrors } = TPMS;
-  const metrics = @json($metrics);
   const departmentRows = @json($departmentRows);
-  const departmentOptions = @json($departmentOptions);
   const recentBatches = @json($recentBatches);
   const coordinatorDialog = $('#coordinator-dialog');
   const coordinatorForm = $('#coordinator-form');
   const masterListForm = $('#master-list-form');
+  let coordinatorRequest, structureRequest;
   let coordinators = [];
   let editingId = null;
   const programDialog = $('#program-dialog');
@@ -385,15 +365,17 @@
   function renderStructure() {
     fillRows($('#program-admin-rows'), structure.programs, (program) => {
       const edit = '<button type="button" class="btn btn-secondary" data-program-action="edit" data-id="' + esc(program.id) + '">Edit</button>';
+      const advance = program.is_active && program.active_departments_count
+        ? '<button type="button" class="btn btn-secondary" data-program-action="semesters" data-id="' + esc(program.id) + '">Advance semester</button>' : '';
       const toggle = program.is_active
         ? '<button type="button" class="btn btn-danger" data-program-action="deactivate" data-id="' + esc(program.id) + '">Deactivate</button>'
         : '<button type="button" class="btn btn-secondary" data-program-action="reactivate" data-id="' + esc(program.id) + '">Reactivate</button>';
       return [
         '<span class="admin-account-cell"><b>' + esc(program.name) + '</b><span class="sub">' + esc(program.code) + '</span></span>',
-        '<span class="num">' + esc(program.total_semesters || 8) + '</span>',
+        '<span class="num">' + esc(program.total_semesters) + '</span>',
         '<span class="num">' + esc(program.active_departments_count) + '</span>',
         statusBadge(program.is_active),
-        { html: '<div class="admin-actions">' + edit + toggle + '</div>', cls: 'act' }
+        { html: '<div class="admin-actions">' + advance + edit + toggle + '</div>', cls: 'act' }
       ];
     }, 'No programmes found.');
 
@@ -439,24 +421,36 @@
   }
 
   async function loadStructure() {
+    $('#add-department').disabled = $('#add-division').disabled = true;
     try {
       const response = await api('/admin/structure');
       structure = response.data || { programs: [], departments: [], divisions: [] };
       syncStructureSelects();
+      TPMS.semesters.setStructure(structure);
       renderStructure();
     } catch (error) {
       fail(error);
+      structureRequest = null;
       fillRows($('#program-admin-rows'), [], () => [], 'Could not load programmes.');
       fillRows($('#department-admin-rows'), [], () => [], 'Could not load departments.');
       fillRows($('#division-admin-rows'), [], () => [], 'Could not load divisions.');
     }
   }
 
+  function renderProgramRange() {
+    const count = Number($('#program-semesters').value);
+    $('#program-range').innerHTML = Array.from({ length: count }, (_, index) =>
+      '<span>' + (index + 1) + (index + 1 === count ? ' · Final' : '') + '</span>'
+    ).join('');
+  }
+
+  $('#program-semesters').addEventListener('change', renderProgramRange);
+
   function openCreateProgram() {
     editingProgramId = null;
     programForm.reset();
     clearErrors(programForm);
-    $('#program-semesters').value = '8';
+    renderProgramRange();
     $('#program-dialog-title').textContent = 'Add programme';
     $('#program-dialog-subtitle').textContent = 'Create a university programme with a unique name, code and semester count.';
     $('#program-save').textContent = 'Create programme';
@@ -472,7 +466,8 @@
     $('#program-dialog-subtitle').textContent = 'Existing departments remain associated with this programme.';
     $('#program-name').value = program.name || '';
     $('#program-code').value = program.code || '';
-    $('#program-semesters').value = String(program.total_semesters || 8);
+    $('#program-semesters').value = String(program.total_semesters);
+    renderProgramRange();
     $('#program-save').textContent = 'Save changes';
     programDialog.showModal();
     $('#program-name').focus();
@@ -577,7 +572,8 @@
       flash(editingProgramId === null ? 'Programme created.' : 'Programme updated.');
       window.location.reload();
     } catch (error) {
-      fail(error, programForm);
+      if (error.status === 409) TPMS.showErrors(programForm, { conflict: [error.message] });
+      else fail(error, programForm);
     } finally {
       button.disabled = false;
     }
@@ -604,7 +600,8 @@
       flash(editingDepartmentId === null ? 'Department created.' : 'Department updated.');
       window.location.reload();
     } catch (error) {
-      fail(error, departmentForm);
+      if (error.status === 409) TPMS.showErrors(departmentForm, { conflict: [error.message] });
+      else fail(error, departmentForm);
     } finally {
       button.disabled = false;
     }
@@ -642,6 +639,11 @@
     const program = structure.programs.find((item) => String(item.id) === button.dataset.id);
     if (!program) return;
     const action = button.dataset.programAction;
+    if (action === 'semesters') {
+      TPMS.semesters.select(program.id);
+      location.hash = 'semesters';
+      return;
+    }
     if (action === 'edit') { openEditProgram(program); return; }
     if (action === 'deactivate' && !window.confirm('Deactivate ' + program.name + '? Active departments must be deactivated first. Existing data is retained.')) return;
     if (action === 'reactivate' && !window.confirm('Reactivate ' + program.name + '? Departments remain in their current states.')) return;
@@ -700,22 +702,6 @@
   $('#division-filter-department').addEventListener('change', renderStructure);
   $('#division-filter-status').addEventListener('change', renderStructure);
 
-  function setText(id, value) {
-    const element = $('#' + id);
-    if (element) element.textContent = String(value == null ? 0 : value);
-  }
-
-  function renderMetrics() {
-    setText('s-active-departments', metrics.departments_active);
-    setText('s-total-departments', metrics.departments_total + ' total departments');
-    setText('s-active-coordinators', metrics.coordinators_active);
-    setText('s-inactive-coordinators', metrics.coordinators_inactive);
-    setText('s-active-divisions', metrics.divisions_active);
-    setText('s-roster-total', metrics.roster_total);
-    setText('s-roster-unclaimed', metrics.roster_unclaimed);
-    setText('s-roster-claimed', metrics.roster_claimed);
-  }
-
   function updateDepartmentOptions() {
     const select = $('#coord-department');
     if (!select) return;
@@ -764,28 +750,48 @@
     }, 'No coordinator accounts match these filters.');
   }
 
+  const coverageFilter = $('#coverage-filter');
+
   function renderCoverage() {
-    fillRows($('#coverage-rows'), departmentRows, (department) => {
-      const coordinator = coordinators.find((row) => row.is_active && Number(row.department.id) === Number(department.id));
-      const isCovered = Boolean(coordinator);
-      const departmentState = department.is_active
-        ? '<span class="tag">Active</span>'
-        : '<span class="tag">Inactive department</span>';
-      const coordinatorCell = coordinator
-        ? '<span class="admin-coverage-name">' + esc(coordinator.name) + '</span><span class="sub">' + esc(coordinator.email) + '</span>'
-        : '<span class="meta">No active coordinator</span>';
-      const coverage = isCovered
-        ? '<span class="badge b-ok">Covered</span>'
-        : '<span class="badge b-wait">Unassigned</span>';
+    const assignments = new Map(coordinators.filter(row => row.is_active).map(row => [row.department.id, row]));
+    const filtered = departmentRows.filter(dept => {
+      switch (coverageFilter.value) {
+        case 'unassigned': return dept.is_active && !assignments.has(dept.id);
+        case 'no-roster': return dept.is_active && !dept.students;
+        case 'pending': return dept.students > dept.registered;
+        default: return true;
+      }
+    });
+    const pending = filtered.reduce((sum, dept) => sum + dept.students - dept.registered, 0);
+    $('#coverage-summary').textContent = filtered.length + ' of ' + departmentRows.length + ' departments · ' +
+      pending + ' pending registration' + (pending === 1 ? '' : 's');
+    fillRows($('#coverage-rows'), filtered, (department) => {
+      const coordinator = assignments.get(department.id);
+      let coverage = '<span class="meta">Inactive</span>';
+      if (department.is_active) {
+        coverage = coordinator
+          ? '<span class="badge b-ok">Covered</span>'
+          : '<button type="button" class="btn btn-secondary" data-assign="' + department.id + '">Assign coordinator</button>';
+      }
       return [
-        '<span class="admin-coverage-name">' + esc(department.code) + '</span><span class="sub">' + esc(department.name) + '</span><span class="sub">' + departmentState + '</span>',
-        '<span class="admin-account-cell"><b>' + esc(department.program_name || '—') + '</b><span class="sub">' + esc(department.program_code || '') + '</span></span>',
-        '<span class="num">' + esc(department.active_divisions_count) + '</span>',
-        coordinatorCell,
+        '<b>' + esc(department.code) + '</b><span class="sub">' + esc(department.name) + '</span>',
+        esc(department.program_name || '—'),
+        esc(department.active_divisions_count),
+        coordinator
+          ? '<b>' + esc(coordinator.name) + '</b><span class="sub">' + esc(coordinator.email) + '</span>'
+          : '<span class="meta">Unassigned</span>',
+        department.students ? esc(department.registered + ' / ' + department.students) : '<span class="meta">No roster</span>',
+        esc(department.students - department.registered),
         coverage
       ];
-    }, 'No departments found.');
+    }, 'No departments match this filter.');
   }
+
+  coverageFilter.addEventListener('change', () => { location.hash = coverageFilter.value; });
+  $('#coverage-rows').addEventListener('click', event => {
+    const button = event.target.closest('[data-assign]');
+    if (button) openCreateDialog(button.dataset.assign);
+  });
 
   async function loadCoordinators() {
     try {
@@ -793,10 +799,13 @@
       coordinators = response.data || [];
       updateDepartmentOptions();
       renderCoordinatorTable();
-      renderCoverage();
+      $('#admin-page-error').replaceChildren();
+      return true;
     } catch (error) {
       $('#admin-page-error').innerHTML = '<div style="margin-bottom:16px">' + notice('no', 'info', esc(error.message)) + '</div>';
       fail(error);
+      coordinatorRequest = null;
+      fillRows($('#coverage-rows'), [], () => [], 'Could not load department coverage.');
       fillRows($('#coordinator-rows'), [], () => [], 'Could not load coordinator accounts.');
     }
   }
@@ -813,7 +822,7 @@
     clearErrors(coordinatorForm);
   }
 
-  function openCreateDialog() {
+  function openCreateDialog(departmentId = null) {
     const departmentSelect = $('#coord-department');
     const hasVacancy = departmentSelect && Array.from(departmentSelect.options).some((option) => option.value && !option.disabled);
     if (!hasVacancy) {
@@ -823,6 +832,7 @@
     editingId = null;
     coordinatorForm.reset();
     clearCoordinatorErrors();
+    if (departmentId) departmentSelect.value = departmentId;
     $('#coord-dialog-title').textContent = 'Add coordinator';
     $('#coord-dialog-subtitle').textContent = 'Create an account for one department.';
     $('#coord-create-department').hidden = false;
@@ -861,7 +871,10 @@
     $('#coord-name').focus();
   }
 
-  document.querySelectorAll('[data-add-coordinator]').forEach((button) => button.addEventListener('click', openCreateDialog));
+  document.querySelectorAll('[data-add-coordinator]').forEach(button => button.addEventListener('click', async () => {
+    coordinatorRequest ??= loadCoordinators();
+    if (await coordinatorRequest && !coordinatorDialog.open) openCreateDialog();
+  }));
   document.querySelectorAll('[data-close-coordinator]').forEach((button) => button.addEventListener('click', () => coordinatorDialog.close()));
 
   coordinatorForm.addEventListener('submit', async (event) => {
@@ -1010,11 +1023,74 @@
     }
   });
 
-  renderMetrics();
-  renderRecentBatches();
-  updateDepartmentOptions();
-  loadCoordinators();
-  loadStructure();
+  // Each sidebar link is a bookmarkable view. Load the larger management tables on first use.
+  const views = Array.from(document.querySelectorAll('[data-admin-view]'));
+  const shortcuts = $('.admin-shortcuts');
+  const aliases = new Map([
+    ['departments', 'structure'], ['divisions', 'structure'],
+    ['unassigned', 'department-coverage'], ['no-roster', 'department-coverage'],
+    ['pending', 'department-coverage'], ['recent-batches', 'master-list']
+  ]);
+  let refreshOverview = false;
+
+  function showView(event) {
+    const key = location.hash.slice(1) || 'dashboard';
+    const target = aliases.get(key) || key;
+    const current = views.find(view => view.id === target) || $('#dashboard');
+    if (refreshOverview && (current.id === 'dashboard' || current.id === 'master-list')) {
+      location.reload();
+      return;
+    }
+    views.forEach(view => { view.hidden = view !== current; });
+    $('.admin-return').hidden = current.id === 'dashboard';
+    document.querySelectorAll('.sidebar a.nav-item').forEach(link => {
+      const active = link.hash === '#' + current.id;
+      link.classList.toggle('active', active);
+      if (active) {
+        link.setAttribute('aria-current', 'page');
+        $('.student-crumb strong').textContent = link.dataset.tip;
+      } else link.removeAttribute('aria-current');
+    });
+    if (current.id === 'structure' || current.id === 'semesters') {
+      document.querySelectorAll('[data-structure]').forEach(section => { section.hidden = section.dataset.structure !== key; });
+      document.querySelectorAll('.admin-tabs a').forEach(link => {
+        if (link.hash === '#' + key) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+      structureRequest ??= loadStructure();
+    }
+    if (current.id === 'coordinators' || current.id === 'department-coverage') {
+      coverageFilter.value = current.id === 'department-coverage' ? key : 'department-coverage';
+      coordinatorRequest ??= loadCoordinators();
+      coordinatorRequest.then(loaded => { if (loaded) renderCoverage(); });
+    }
+    if (current.id === 'master-list') renderRecentBatches();
+
+    if (event && document.activeElement !== coverageFilter) {
+      const heading = current.querySelector('h1, h2');
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+    if (key === 'recent-batches') $('#recent-batches').scrollIntoView();
+    else $('#content').scrollTop = 0;
+  }
+
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.admin-shortcuts summary')) shortcuts.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && shortcuts.open) {
+      shortcuts.open = false;
+      $('summary', shortcuts).focus();
+    }
+  });
+  shortcuts.addEventListener('focusout', event => {
+    if (event.relatedTarget && !shortcuts.contains(event.relatedTarget)) shortcuts.open = false;
+  });
+  $('[data-quick-program]').addEventListener('click', openCreateProgram);
+  $('#semesters').addEventListener('semester-advanced', () => { refreshOverview = true; });
+  window.addEventListener('hashchange', showView);
+  showView();
 })();
 </script>
 @endpush

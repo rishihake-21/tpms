@@ -1,0 +1,91 @@
+/* Placement dashboards use the campus banner, type and shell shared with the student portal. */
+.dashboard-batch .compact-batch { display:none }
+.dashboard-batch .segmented { background:var(--bg-canvas); border:1px solid var(--border); border-radius:9px }
+.dashboard-batch .segmented button[aria-pressed=true] { color:var(--brand); border-radius:6px }
+.dashboard-batch .field { display:flex; flex-direction:row; align-items:center; gap:10px }
+.dashboard-batch select { width:auto; height:36px; padding:0 10px; background:white; border:1px solid var(--border); border-radius:7px; font-size:13px }
+.dashboard-batch .field select { padding-right:30px }
+.placement-dashboard { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap); overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+.placement-dashboard a, .recruiter-page a { text-decoration:none }
+.placement-dashboard a:not(.btn):hover, .recruiter-page a:not(.btn):hover { text-decoration:underline; text-underline-offset:3px }
+.dashboard-columns { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(325px,1fr); gap:var(--gap); align-items:start }
+.dashboard-columns .stack { min-width:0; gap:var(--gap) }
+.placement-dashboard .card { box-shadow:0 2px 4px #19385d04 }
+.placement-dashboard .card-h h2, .recruiter-page h2 { font-size:1.12rem; letter-spacing:-.03em }
+.placement-dashboard .card-h a { font-weight:500; font-size:.86rem }
+.placement-dashboard .meta, .task-list p { color:var(--text-muted); font-size:.86rem; line-height:1.55 }
+.task-list { list-style:none; margin:0; padding:0 }
+.task-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px 14px; align-items:center; padding:17px 0; border-top:1px solid var(--border-row) }
+.task-list li:first-child { padding-top:4px; border:none }
+.task-list li:last-child { padding-bottom:3px }
+.task-icon { display:grid; place-items:center; background:var(--brand-tint); color:var(--brand); width:38px; height:38px; border-radius:10px }
+.task-list li:nth-child(2) .task-icon { background:#f1effb; color:#695a9d }
+.task-list li:nth-child(3) .task-icon { background:#fbf2e7; color:#996128 }
+.task-list h3 { font-size:.96rem; letter-spacing:-.02em; margin-bottom:3px }
+.task-list .btn { min-width:90px }
+.outcome-main { display:flex; align-items:center; gap:clamp(16px,2vw,35px); margin:20px 0 14px }
+.rate { flex:none; width:clamp(98px,8vw,124px); aspect-ratio:1; display:grid; place-items:center; border-radius:50%; font-size:clamp(1.08rem,1.35vw,1.3rem); letter-spacing:-.04em; background:radial-gradient(closest-side, white 80%, transparent 82%), conic-gradient(#268367 var(--rate), #e9eff5 0) }
+.placement-facts { flex:1; margin:0 }
+.placement-facts div, .semester-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--border-row) }
+.placement-facts div:last-child, .semester-row:last-child { border:none; padding-bottom:0 }
+.placement-facts div:first-child { padding-top:0 }
+.placement-facts dd, .packages dd { margin:0; font-size:1rem; font-weight:700; letter-spacing:-.02em }
+.placement-facts dt, .packages dt { color:var(--text-muted); font-size:.84rem }
+.packages { border-top:1px solid var(--border); margin:16px 0 0; padding-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.packages dd { margin-top:3px }
+#reviews .placement-facts { margin-top:15px }
+.stage-list { margin:14px 0 0 }
+.stage-list + p { margin-top:12px }
+.stage-list a { display:grid; grid-template-columns:112px 1fr minmax(24px,auto) 53px; gap:12px; align-items:center; padding:7px 0; color:var(--text) }
+.stage-list a:hover { color:var(--brand) }
+.stage-list small,.stage-list b { text-align:right }
+.stage-list small { font-size:13px; color:var(--text-muted) }
+.stage-track,.stage-track i { display:block; height:8px; border-radius:4px; background:#eff3f8 }
+.stage-track i { background:#416da8; min-width:2px }
+.positive .stage-track i { background:#31846c }
+.ended .stage-track i { background:#93a4b9 }
+.deadline-row { display:flex; gap:13px; align-items:center; padding:14px 0; border-top:1px solid var(--border-row) }
+.deadline-row:last-child { padding-bottom:0 }
+.deadline-row time { margin-left:auto; text-align:right }
+.deadline-row strong { color:var(--text); font-size:.95rem }
+.deadline-row small { display:block; margin-top:4px; color:var(--text-muted); font-size:.83rem }
+.deadline-row .due-today small { color:inherit }
+.placement-dashboard .tbl th { background:#f8fafd; text-transform:none; letter-spacing:0; font-size:.81rem }
+.placement-dashboard .tbl td { overflow-wrap:normal }
+@media(max-width:1280px) {
+  .dashboard-batch .segmented button { padding:0 9px }
+}
+@media(max-width:1200px) {
+  .dashboard-batch .seg-wrap, .dashboard-batch .field label { display:none }
+  .dashboard-batch .compact-batch { display:block }
+}
+@media(max-width:410px) {
+  .dashboard-batch select { font-size:12px; padding:0 4px; max-width:105px }
+  .topbar:has(.dashboard-batch) { padding:0 9px }
+  .topbar:has(.dashboard-batch) .portal-logo { width:31vw }
+}
+@container ct (max-width:920px) {
+  .dashboard-columns { grid-template-columns:minmax(0,1fr) }
+  .dashboard-columns .stack { display:contents }
+  .dashboard-columns #outcome { order:-1 }
+  .dashboard-columns .next-steps { order:-2 }
+  .task-list li { padding-block:14px }
+  .outcome-main { gap:26px }
+}
+@container ct (max-width:640px) {
+  .placement-dashboard .card-h h2, .recruiter-page h2 { font-size:1.025rem }
+  .dashboard-columns .card { padding:16px }
+  .task-list li { grid-template-columns:auto minmax(0,1fr); align-items:start; gap:9px }
+  .task-list .btn { grid-column:2; justify-self:start }
+  .task-icon { width:30px; height:30px; border-radius:8px }
+  .task-icon .icon { width:17px; height:17px }
+  .stage-list a { gap:7px; grid-template-columns:96px 1fr auto 46px; font-size:13px }
+  .stage-list small { font-size:12px }
+  .deadline-row { flex-wrap:wrap }
+  .deadline-row time { margin-left:48px; width:calc(100% - 80px); text-align:left }
+  .deadline-row span:nth-child(2) { width:calc(100% - 48px) }
+  .outcome-main { gap:14px }
+  .rate { width:88px; font-size:1rem }
+  .placement-facts dt { font-size:13px }
+  .placement-dashboard .tbl td[data-l] { display:flex; justify-content:space-between; gap:8px }
+}

@@ -14,7 +14,7 @@
 @section('content')
 @php
   $f = $filters;
-  $hasFilter = ! empty($f['drive_id']) || ! empty($f['stage']) || ! empty($f['division_id']) || ! empty($f['search']);
+  $hasFilter = ! empty($f['graduation_year']) || ! empty($f['drive_id']) || ! empty($f['stage']) || ! empty($f['division_id']) || ! empty($f['search']);
   $stageNames = ['APPLIED' => 'Applied', 'SHORTLISTED' => 'Shortlisted', 'APTITUDE' => 'Aptitude', 'TECHNICAL' => 'Technical', 'HR' => 'HR', 'SELECTED' => 'Selected', 'REJECTED' => 'Rejected', 'OFFER_RECEIVED' => 'Offer received', 'PLACED' => 'Placed', 'WITHDRAWN' => 'Withdrawn'];
 @endphp
   <div class="ph">
@@ -29,6 +29,10 @@
       <div class="card-h"><h2 id="h-ap">All applications</h2></div>
 
       <form method="get" action="{{ route('coordinator.applications') }}" class="filters">
+        <div class="field">
+          <label for="f-gy">Graduation year</label>
+          <input id="f-gy" type="number" name="graduation_year" min="2000" max="2100" value="{{ request('graduation_year') }}">
+        </div>
         <div class="field grow">
           <label for="f-search">Name or university ID</label>
           <input id="f-search" type="text" name="search" value="{{ $f['search'] ?? '' }}" autocomplete="off">

@@ -135,6 +135,52 @@ class RecruiterModuleTest extends TestCase
 
     // ---- scope ---------------------------------------------------------------------------------------
 
+    public function test_recruiter_dashboard_prioritises_only_visible_company_applications(): void
+    {
+        $this->actingAs($this->recruiter)->get(route('recruiter.dashboard'))
+            ->assertOk()->assertSee('Plan your first campus drive');
+
+        $drive = $this->makeDrive($this->acme);
+        $this->apply($this->makeStudent('D1'), $drive);
+        $this->apply($this->makeStudent('D2'), $drive, 'WITHDRAWN');
+        $this->apply($this->makeStudent('D3'), $drive, 'HR');
+        $this->makeDrive($this->globex, 'PUBLISHED', 'Foreign job');
+        $this->makeDrive($this->acme, 'DRAFT', 'Hidden draft');
+
+        $this->get(route('recruiter.dashboard'))->assertOk()
+            ->assertSee('sanjivani-campus.jpg')->assertSee('sanjivani-university.png')
+            ->assertSee('Candidate pipeline')->assertSee('Student D1')->assertSee('Student D3')
+            ->assertDontSee('Student D2')->assertSee('Review 1 application')->assertSee('#applicants?stage=APPLIED')
+            ->assertSee('#applicants?stage=HR')->assertSee('#applicants?drive_id='.$drive->id)
+            ->assertViewHas('applications', fn ($a) => $a['total'] === 2 && $a['in_recruitment'] === 1)
+            ->assertDontSee('Foreign job')->assertDontSee('Hidden draft');
+    }
+
+    public function test_board_previews_are_limited_and_drives_are_company_scoped(): void
+    {
+        $drive = $this->makeDrive($this->acme);
+        $second = $this->makeDrive($this->acme, 'CLOSED', 'Analyst');
+        $foreign = $this->makeDrive($this->globex);
+        $draft = $this->makeDrive($this->acme, 'DRAFT');
+        foreach (range(1, 5) as $i) {
+            $this->apply($this->makeStudent('B'.$i), $drive);
+        }
+        $this->apply($this->makeStudent('B6'), $second, 'SELECTED');
+        $this->apply($this->makeStudent('B7'), $foreign);
+        $this->apply($this->makeStudent('B8'), $drive, 'REJECTED');
+        $this->actingAs($this->recruiter);
+        $url = fn ($id) => route('recruiter.dashboard', ['drive_id' => $id]);
+
+        $this->get($url($drive->id))->assertOk()->assertSee('Review 5 applications')
+            ->assertViewHas('columns', fn ($columns) => $columns[0]['count'] === 5 && $columns[0]['cards']->count() === 3)
+            ->assertSee('#applicants?stage=APPLIED&drive_id='.$drive->id)
+            ->assertSee('1 rejected')->assertDontSee('Student B6')->assertDontSee('Student B7')->assertDontSee('Student B8');
+        $this->get($url($second->id))->assertOk()->assertSee('Student B6')
+            ->assertSee('Confirm your selections')->assertDontSee('Review 5 applications');
+        $this->get($url($foreign->id))->assertNotFound();
+        $this->get($url($draft->id))->assertNotFound();
+    }
+
     public function test_a_recruiter_sees_only_applicants_of_their_own_company(): void
     {
         $mine = $this->makeStudent('A1');

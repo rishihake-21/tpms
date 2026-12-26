@@ -17,6 +17,7 @@ class ApplicationDirectoryService
     {
         $departmentId = (int) $request->user()->department_id;
         $request->validate([
+            'graduation_year' => ['sometimes', 'integer', 'between:2000,2100'],
             'drive_id' => ['sometimes', 'integer'],
             'stage' => ['sometimes', Rule::enum(ApplicationStage::class)],
             'division_id' => ['sometimes', 'integer'],
@@ -26,6 +27,7 @@ class ApplicationDirectoryService
 
         return Application::query()->forDepartment($departmentId)
             ->with(['student:id,university_id,full_name,branch_id,division_id,current_semester', 'student.branch:id,code', 'student.division:id,code,name', 'drive:id,title,company_id', 'drive.company:id,name'])
+            ->when($request->filled('graduation_year'), fn ($q) => $q->whereHas('student', fn ($s) => $s->where('graduation_year', $request->integer('graduation_year'))))
             ->when($request->filled('drive_id'), fn ($q) => $q->where('drive_id', $request->integer('drive_id')))
             ->when($request->filled('stage'), fn ($q) => $q->where('stage', $request->string('stage')->toString()))
             ->when($request->filled('division_id'), fn ($q) => $q->whereHas('student', fn ($s) => $s->where('division_id', $request->integer('division_id'))))

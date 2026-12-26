@@ -63,6 +63,8 @@ Route::middleware('role:system_admin')->prefix('admin')->group(function () {
     Route::patch('programs/{program}', [Admin\DepartmentBranchController::class, 'updateProgram'])->whereNumber('program');
     Route::post('programs/{program}/deactivate', [Admin\DepartmentBranchController::class, 'deactivateProgram'])->whereNumber('program');
     Route::post('programs/{program}/reactivate', [Admin\DepartmentBranchController::class, 'reactivateProgram'])->whereNumber('program');
+    Route::get('programs/{program}/semesters', [Admin\SemesterController::class, 'index'])->whereNumber('program');
+    Route::post('programs/{program}/semesters/advance', [Admin\SemesterController::class, 'advance'])->whereNumber('program');
     Route::post('programs/{program}/departments', [Admin\DepartmentBranchController::class, 'storeDepartment'])->whereNumber('program');
 
     Route::patch('departments/{department}', [Admin\DepartmentBranchController::class, 'updateDepartment'])->whereNumber('department');

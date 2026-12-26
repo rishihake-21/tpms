@@ -27,18 +27,7 @@
     ],
   ];
 @endphp
-@push('styles')
-<link rel="stylesheet" href="{{ asset('student-ui/portal.css') }}">
-@endpush
-@section('portal-brand')
-  <img class="portal-logo" src="{{ asset('student-ui/sanjivani-university.png') }}" alt="Sanjivani University">
-  <span class="student-crumb">Student portal <span>/</span> <strong>@yield('title', 'Dashboard')</strong></span>
-@endsection
-@push('sidebar-top')
-  <a class="university" href="{{ route('student.dashboard') }}">
-    <img class="portal-logo" src="{{ asset('student-ui/sanjivani-university.png') }}" alt="Sanjivani University">
-  </a>
-@endpush
+@include('partials.university', ['area' => 'Student portal', 'home' => route('student.dashboard')])
 @push('sidebar-bottom')
   @isset($completeness)
     <a class="profile-progress" href="{{ route('student.dashboard') }}#readiness">

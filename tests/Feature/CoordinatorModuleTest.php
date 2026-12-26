@@ -62,6 +62,36 @@ class CoordinatorModuleTest extends TestCase
         ]);
     }
 
+    public function test_dashboard_actions_and_drilldowns_follow_the_selected_batch(): void
+    {
+        $coordinator = $this->makeCoordinator();
+        Coordinator::create(['user_id' => $coordinator->id, 'department_id' => $this->cse->id, 'active_from' => today()]);
+        $drive = $this->makeDrive([$this->cseBranch]);
+        $this->apply($this->makeStudent('D1'), $drive);
+        $other = $this->makeStudent('D2');
+        $other->forceFill(['graduation_year' => 2030])->save();
+        $this->apply($other, $drive);
+        $this->place($other, $drive, 'OFFERED');
+        $this->makeDrive([$this->cseBranch], 'DRAFT');
+        $batch = ['graduation_year' => 2029];
+
+        $this->actingAs($coordinator)->get(route('coordinator.dashboard', $batch))->assertOk()
+            ->assertSee('sanjivani-campus.jpg')->assertSee('sanjivani-university.png')
+            ->assertSee('Verification is up to date')
+            ->assertSee(route('coordinator.applications', $batch + ['stage' => 'TECHNICAL']));
+        foreach (['applications', 'students'] as $page) {
+            $this->get(route('coordinator.'.$page, $batch))->assertOk()
+                ->assertSee('Student D1')->assertDontSee('Student D2');
+        }
+
+        $this->actingAs($this->tpo)->get(route('tpo.dashboard', $batch))->assertOk()
+            ->assertSee('sanjivani-campus.jpg')->assertSee('sanjivani-university.png')
+            ->assertSee('Review 1 draft drive')->assertDontSee('Review offers')
+            ->assertSee(route('tpo.drives', $batch + ['status' => 'DRAFT']));
+        $this->get(route('tpo.dashboard'))->assertOk()->assertSee('Verify 1 offer')
+            ->assertSee(route('tpo.placements', ['status' => 'OFFERED']));
+    }
+
     public function test_dashboard_counts_only_the_coordinators_own_department(): void
     {
         $a = $this->makeStudent('C1');
@@ -168,11 +198,16 @@ class CoordinatorModuleTest extends TestCase
         $this->postJson("/api/student/academic-records/$id/submit");
 
         Sanctum::actingAs($coordinator);
+        $this->getJson('/api/coordinator/verification-queue?graduation_year=2029')->assertOk()->assertJsonCount(1, 'academic_records');
+        $this->getJson('/api/coordinator/verification-queue?graduation_year=2030')->assertOk()->assertJsonCount(0, 'academic_records');
         $this->postJson("/api/coordinator/academic-records/$id/approve")->assertOk()->assertJsonPath('data.locked', true);
 
         $payload = ['subject_type' => 'ACADEMIC_RECORD', 'subject_id' => $id, 'reason' => 'Marksheet scan is cropped, please upload again'];
         $this->postJson("/api/coordinator/students/{$student->id}/reupload-requests", $payload)->assertCreated()->assertJsonPath('data.status', 'OPEN');
         $this->postJson("/api/coordinator/students/{$student->id}/reupload-requests", $payload)->assertStatus(409); // duplicate
+
+        $this->getJson('/api/coordinator/reupload-requests?graduation_year=2029')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/coordinator/reupload-requests?graduation_year=2030')->assertOk()->assertJsonCount(0, 'data');
 
         Sanctum::actingAs($student->user);
         $this->getJson('/api/student/reupload-requests')->assertOk()->assertJsonPath('data.0.status', 'OPEN');

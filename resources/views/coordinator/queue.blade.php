@@ -20,6 +20,7 @@
 
     <x-ui.card id="queue" title="Queue">
       <x-ui.filter-bar>
+        <x-ui.select filter name="graduation_year" label="Graduation year" placeholder="All batches" :options="array_combine($years, $years)" />
         <x-ui.select filter name="type" label="Type" placeholder="All types" :options="['academic' => 'Academic record', 'experience' => 'Experience', 'document' => 'Document']" />
         <div class="field grow">
           <label for="flt-search">Student name or ID</label>
@@ -42,10 +43,15 @@
     let items = [];
     let shown = [];
 
+    let revision = 0;
     async function load() {
+      const current = ++revision;
       $('#queue-error').innerHTML = '';
       try {
-        const q = await api('/coordinator/verification-queue');
+        const { graduation_year } = filterValues(document);
+        TPMS.syncQuery(filterValues(document));
+        const q = await api('/coordinator/verification-queue', { query: { graduation_year } });
+        if (current !== revision) return;
         const acad = q.academic_records || [], exps = q.experiences || [], docs = q.documents || [];
         items = [].concat(
           acad.map((i) => ({ kind: 'academic', item: i, type: 'Academic record', title: i.label, sub: '', at: i.submitted_at, rev: !!i.previous_verified })),
@@ -60,6 +66,7 @@
         $('#queue-note').hidden = !(acad.length >= 100 || exps.length >= 100 || docs.length >= 100);
         draw();
       } catch (e) {
+        if (current !== revision) return;
         $('#queue-error').innerHTML = '<div style="margin-bottom:24px">' + notice('no', 'info', esc(e.message)) + '</div>';
         fail(e);
       }
@@ -88,6 +95,7 @@
     $('#flt-search').addEventListener('input', debounce(draw, 150));
     $('#flt-type').addEventListener('change', draw);
 
+    $('#flt-graduation_year').addEventListener('change', load);
     readFilters(document);
     load();
   })();

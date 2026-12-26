@@ -357,5 +357,7 @@ The migration `2026_10_20_000001_add_program_department_division_hierarchy` **ca
 - CGPA is the printed CGPA of the latest verified semester, or else the mean of SGPAs. Credit-weighted CGPA needs subject credits.
 - Corrections to locked records are handled by a coordinator unlock rather than a separate request workflow.
 - The `hod` role is reserved and has no portal yet.
-- Legacy `branches` / `branch_id` are still kept for old roster files and API clients. Re-importing a legacy `branch_code` file moves students back to a default division.
-- Programmes support 1 to 12 semesters. The default is 8 when no duration is supplied.
+- Legacy `branches` / `branch_id` are still kept for old roster files and API clients. A legacy `branch_code` import preserves the current division when the department stays the same. A transfer uses the new department’s default division.
+- In System Admin, choose **Add programme** and select 1 to 12 semesters. The API defaults to 8 when omitted. Editing the duration leaves students in their existing semesters.
+- Use **Advance semester** to review a programme or one active department. Each confirmation advances one graduation year and current semester by one step, up to the programme limit. When advancing multiple groups for the same year, start with the highest semester so students do not join another group awaiting advancement.
+- Advancement updates linked profiles and unclaimed roster entries together. Locked profiles and inconsistent records are excluded. Review any mismatches in the master list. Future CSV imports can reset semesters, so use an up-to-date roster. No automatic promotion or graduation runs.

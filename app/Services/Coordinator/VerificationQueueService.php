@@ -20,7 +20,9 @@ class VerificationQueueService
 {
     public function queue(Request $request): array
     {
-        $inDept = fn (Builder $q) => $q->where('department_id', (int) $request->user()->department_id);
+        $request->validate(['graduation_year' => ['sometimes', 'integer', 'between:2000,2100']]);
+        $inDept = fn (Builder $q) => $q->where('department_id', (int) $request->user()->department_id)
+            ->when($request->filled('graduation_year'), fn ($s) => $s->where('graduation_year', $request->integer('graduation_year')));
         $studentCols = 'student:id,university_id,full_name,current_semester';
 
         $academic = AcademicRecord::query()->pendingReview()->whereHas('student', $inDept)

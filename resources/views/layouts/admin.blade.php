@@ -9,12 +9,16 @@
     'profile' => null,
     'nav' => [
       ['label' => 'Overview', 'items' => [
-        ['dashboard', 'Dashboard', 'dash', $dashboard],
+        ['dashboard', 'Dashboard', 'dash', $dashboard . '#dashboard'],
       ]],
       ['label' => 'Administration', 'items' => [
-        ['structure', 'Programmes & divisions', 'building', $dashboard . '#structure'],
-        ['coordinators', 'Coordinator accounts', 'user', $dashboard . '#coordinators'],
-        ['master-list', 'Master list import', 'up', $dashboard . '#master-list'],
+        ['structure', 'Academic structure', 'building', $dashboard . '#structure'],
+        ['coordinators', 'Coordinators', 'user', $dashboard . '#coordinators'],
+        ['department-coverage', 'Dept. coverage', 'chart', $dashboard . '#department-coverage'],
+      ]],
+      ['label' => 'Students', 'items' => [
+        ['master-list', 'Master list', 'up', $dashboard . '#master-list'],
+        ['semesters', 'Advance semester', 'calendar', $dashboard . '#semesters'],
       ]],
     ],
   ];

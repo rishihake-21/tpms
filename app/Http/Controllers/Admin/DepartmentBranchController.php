@@ -89,17 +89,7 @@ class DepartmentBranchController extends Controller
                 $model = Program::query()->whereKey($model->id)->lockForUpdate()->firstOrFail();
 
                 if (array_key_exists('total_semesters', $data) && (int) $data['total_semesters'] < (int) $model->total_semesters) {
-                    $departmentIds = $model->departments()->pluck('id');
-                    if ($departmentIds->isNotEmpty()) {
-                        $maxStudentSem = (int) Student::query()->whereIn('department_id', $departmentIds)->max('current_semester');
-                        $maxMasterSem = (int) MasterListEntry::query()->whereIn('department_id', $departmentIds)->max('current_semester');
-                        $highest = max($maxStudentSem, $maxMasterSem);
-                        abort_if(
-                            $highest > (int) $data['total_semesters'],
-                            409,
-                            "Cannot reduce total semesters to {$data['total_semesters']}: students in this programme are already in semester {$highest}."
-                        );
-                    }
+                    $this->ensureSemesterLimit($model->departments()->pluck('id')->all(), (int) $data['total_semesters']);
                 }
 
                 $old = AuditLogger::snapshot($model);
@@ -115,6 +105,20 @@ class DepartmentBranchController extends Controller
         }
 
         return response()->json(['data' => $this->programRow($model)]);
+    }
+
+    private function ensureSemesterLimit(array $departmentIds, int $limit): void
+    {
+        if (! $departmentIds) {
+            return;
+        }
+
+        $highest = max(
+            (int) Student::query()->whereIn('department_id', $departmentIds)->max('current_semester'),
+            (int) MasterListEntry::query()->whereIn('department_id', $departmentIds)->max('current_semester')
+        );
+        abort_if($highest > $limit, 409,
+            "Students are already in semester {$highest}. Choose a programme duration of at least {$highest} semesters.");
     }
 
     public function deactivateProgram(Request $request, int $program): JsonResponse
@@ -194,6 +198,9 @@ class DepartmentBranchController extends Controller
                     abort_unless($newProgram->is_active, 409, 'Choose an active programme.');
                 }
                 $model = Department::query()->whereKey($model->id)->lockForUpdate()->firstOrFail();
+                if (isset($newProgram) && $model->program_id !== $newProgram->id) {
+                    $this->ensureSemesterLimit([$model->id], $newProgram->total_semesters);
+                }
 
                 $old = AuditLogger::snapshot($model);
                 $model->fill($data)->save();
