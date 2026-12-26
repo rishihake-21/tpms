@@ -30,8 +30,11 @@ class VerifiedAcademicProfileService
     /** @param  Collection<int, \App\Models\AcademicRecord>  $records  any records of this student; non-VERIFIED rows are ignored */
     public function fromRecords(Student $student, Collection $records): VerifiedAcademicSnapshot
     {
-        $verified = $records->filter(fn ($r) => $r->status === RecordStatus::VERIFIED);
-        $byKey = $verified->keyBy(fn ($r) => $r->level->value . ':' . ($r->semester ?? 0));
+        // Read raw column values once. Eloquent's cast lookups dominate large batches.
+        $verified = $records->toBase()
+            ->map(fn ($r) => (object) $r->getAttributes())
+            ->filter(fn ($r) => $r->status === RecordStatus::VERIFIED->value);
+        $byKey = $verified->keyBy(fn ($r) => $r->level . ':' . ($r->semester ?? 0));
 
         $missing = [];
         foreach ($student->requiredAcademicKeys() as [$level, $semester]) {
@@ -40,7 +43,7 @@ class VerifiedAcademicProfileService
             }
         }
 
-        $semesters = $verified->filter(fn ($r) => $r->level === AcademicLevel::DEGREE_SEM)->sortBy('semester')->values();
+        $semesters = $verified->filter(fn ($r) => $r->level === AcademicLevel::DEGREE_SEM->value)->sortBy('semester')->values();
         $latest = $semesters->last();
 
         $cgpa = null;
