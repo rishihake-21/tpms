@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Enums\PlacementStatus;
-use App\Models\AcademicRecord;
 use App\Models\PlacementDrive;
 use App\Models\PlacementPolicy;
 use App\Models\Student;
+use App\Support\DriveCriteria;
 use App\Support\EligibilityResult;
 use App\Support\VerifiedAcademicSnapshot;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,7 +47,7 @@ class EligibilityEngine
         $policy = PlacementPolicy::current($lockPolicy);
         $active = $this->policies->activeByStudent([$student->id])->get($student->id, collect());
 
-        return $this->check($student, $drive, $snapshot, $policy, $active);
+        return $this->check($student, new DriveCriteria($drive), $snapshot, $policy, $active);
     }
 
     /**
@@ -63,7 +63,7 @@ class EligibilityEngine
 
         $results = [];
         foreach ($drives as $drive) {
-            $results[$drive->id] = $this->check($student, $drive, $snapshot, $policy, $active);
+            $results[$drive->id] = $this->check($student, new DriveCriteria($drive), $snapshot, $policy, $active);
         }
 
         return $results;
@@ -77,46 +77,55 @@ class EligibilityEngine
      */
     public function evaluateMany(Collection $students, PlacementDrive $drive): array
     {
+        return $this->evaluateForDrives($students, [$drive])->current() ?? [];
+    }
+
+    /**
+     * Evaluate a cohort against successive drives without rereading its records.
+     * Yield one drive at a time so consumers can stop at the earliest relevant deadline.
+     *
+     * @param Collection<int, Student> $students
+     * @param iterable<PlacementDrive> $drives
+     * @return \Generator<int, array<int, EligibilityResult>>
+     */
+    public function evaluateForDrives(Collection $students, iterable $drives): \Generator
+    {
         if ($students->isEmpty()) {
-            return [];
+            return;
         }
 
-        $drive->loadMissing(['eligibility', 'branches', 'departments']);
-        $ids = $students->pluck('id')->all();
-
-        $records = AcademicRecord::query()->verified()->whereIn('student_id', $ids)->get()->groupBy('student_id');
+        $snapshots = $this->academics->forStudents($students);
         $policy = PlacementPolicy::current();
-        $active = $this->policies->activeByStudent($ids);
+        $active = $this->policies->activeByStudent(array_keys($snapshots));
+        $none = collect();
 
-        $departmentIds = $drive->targetDepartmentIds();
+        foreach ($drives as $drive) {
+            $drive->loadMissing(['eligibility', 'branches', 'departments']);
+            $criteria = new DriveCriteria($drive);
+            $results = [];
+            foreach ($students as $student) {
+                $id = $student->getKey();
+                $results[$id] = $this->check($student, $criteria, $snapshots[$id], $policy, $active->get($id, $none));
+            }
 
-        $results = [];
-        foreach ($students as $student) {
-            $results[$student->id] = $this->check(
-                $student,
-                $drive,
-                $this->academics->fromRecords($student, $records->get($student->id, collect())),
-                $policy,
-                $active->get($student->id, collect()),
-                $departmentIds,
-            );
+            yield $drive->id => $results;
         }
-
-        return $results;
     }
 
     public function unappliedCandidates(PlacementDrive $drive): Builder
     {
-        return $this->candidateQuery($drive)
-            ->whereNull('profile_locked_at')->where('opted_out_of_placement', false)
-            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+        return $this->candidateQuery($drive)->availableForPlacement()
             ->whereDoesntHave('applications', fn ($q) => $q->where('drive_id', $drive->id));
     }
 
     /** Students a drive is aimed at: its graduation year and every division in its target departments. */
     public function candidateQuery(PlacementDrive $drive): Builder
     {
-        $departmentIds = $drive->targetDepartmentIds();
+        // A single-recipient check can query the modern pivot without hydrating both target lists.
+        // Preserve legacy branch mappings when the drive has no explicit departments.
+        $departmentIds = ($drive->departments_exists ?? false)
+            ? $drive->departments()->select('departments.id')->getQuery()
+            : $drive->targetDepartmentIds();
 
         return Student::query()
             ->where('graduation_year', $drive->graduation_year)
@@ -125,19 +134,21 @@ class EligibilityEngine
 
     // ------------------------------------------------------------------------------------------------
 
-    private function check(Student $student, PlacementDrive $drive, VerifiedAcademicSnapshot $snap, PlacementPolicy $policy, Collection $active, ?array $departmentIds = null): EligibilityResult
+    private function check(Student $student, DriveCriteria $drive, VerifiedAcademicSnapshot $snap, PlacementPolicy $policy, Collection $active): EligibilityResult
     {
         $checks = [];
-        $departmentIds ??= $drive->targetDepartmentIds();
+        $year = $student->graduation_year;
+        $department = $student->department_id;
+        $optedOut = (bool) $student->opted_out_of_placement;
 
-        $checks[] = $this->boolean('graduation_year', 'Graduation year', $drive->graduation_year, $student->graduation_year,
-            (int) $student->graduation_year === (int) $drive->graduation_year,
+        $checks[] = $this->boolean('graduation_year', 'Graduation year', $drive->graduation_year, $year,
+            (int) $year === (int) $drive->graduation_year,
             'This drive is for the ' . $drive->graduation_year . ' batch.');
-        $checks[] = $this->boolean('department', 'Department', null, $student->department_id,
-            in_array((int) $student->department_id, $departmentIds, true),
+        $checks[] = $this->boolean('department', 'Department', null, $department,
+            in_array((int) $department, $drive->departmentIds, true),
             'Your department is not targeted by this drive.');
-        $checks[] = $this->boolean('placement_opt_out', 'Placement opt-out', false, (bool) $student->opted_out_of_placement,
-            ! $student->opted_out_of_placement,
+        $checks[] = $this->boolean('placement_opt_out', 'Placement opt-out', false, $optedOut,
+            ! $optedOut,
             'You have opted out of campus placements.');
         if (! $drive->allow_placed_students) {
             $placed = $active->contains('status', PlacementStatus::PLACED);
@@ -153,7 +164,13 @@ class EligibilityEngine
 
         $e = $drive->eligibility;
         if ($e !== null) {
-            $semestersUnverified = collect($snap->missing)->contains(fn (string $m) => str_starts_with($m, 'Semester'));
+            $semestersUnverified = false;
+            foreach ($snap->missing as $label) {
+                if (str_starts_with($label, 'Semester')) {
+                    $semestersUnverified = true;
+                    break;
+                }
+            }
 
             if ($e->min_cgpa !== null) {
                 $checks[] = $this->threshold('min_cgpa', 'CGPA', (float) $e->min_cgpa, $snap->cgpa, 'no verified semester result yet');

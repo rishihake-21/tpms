@@ -83,6 +83,12 @@ class Student extends Model
         return $this->hasMany(Application::class);
     }
 
+    public function scopeAvailableForPlacement(Builder $query): Builder
+    {
+        return $query->whereNull('profile_locked_at')->where('opted_out_of_placement', false)
+            ->whereHas('user', fn ($q) => $q->where('is_active', true));
+    }
+
     public function scopeInDepartment(Builder $query, int $departmentId): Builder
     {
         return $query->where('department_id', $departmentId);

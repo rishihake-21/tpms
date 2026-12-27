@@ -72,16 +72,20 @@ class StudentReminders
     {
         $kind = $data['kind'] ?? null;
         if (in_array($kind, ['drive_reminder', 'drive_published'], true)) {
-            $drive = PlacementDrive::with('company')->find($data['drive_id']);
-            if (! $drive || $drive->applicationClosureReason() !== null) {
+            $drive = PlacementDrive::acceptingApplications()->withExists('departments')->find($data['drive_id']);
+            if (! $drive) {
                 return false;
             }
-            $student = $this->engine->unappliedCandidates($drive)->where('user_id', $user->id)->first();
 
-            return $student && ($kind === 'drive_published' || (
-                $drive->application_deadline->timestamp === $data['deadline']
-                && $this->engine->evaluate($student, $drive)->isEligible()
-            ));
+            $candidate = $this->engine->unappliedCandidates($drive)->where('user_id', $user->id);
+            if ($kind === 'drive_published') {
+                return $candidate->exists();
+            }
+
+            $student = $candidate->first();
+
+            return $student && $drive->application_deadline->timestamp === $data['deadline']
+                && $this->engine->evaluate($student, $drive)->isEligible();
         }
 
         if (isset($data['interview_id'])) {

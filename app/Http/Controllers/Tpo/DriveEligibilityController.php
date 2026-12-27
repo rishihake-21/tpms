@@ -132,6 +132,8 @@ class DriveEligibilityController extends Controller
         $failed = [];
 
         $this->engine->candidateQuery($drive)
+            ->select(['id', 'graduation_year', 'department_id', 'admission_type', 'current_semester',
+                'opted_out_of_placement', 'division_id', 'branch_id'])
             ->with(['division:id,code,name', 'branch:id,code,name'])
             ->chunkById(500, function ($chunk) use ($drive, $blank, &$totals, &$byDivision, &$byBranch, &$failed) {
                 $results = $this->engine->evaluateMany($chunk, $drive);

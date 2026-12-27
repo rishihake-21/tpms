@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\StudentReminders;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
 
 class SendStudentNoticeMail implements ShouldQueue
@@ -24,16 +23,20 @@ class SendStudentNoticeMail implements ShouldQueue
 
     public function handle(StudentReminders $reminders): void
     {
-        $notice = DatabaseNotification::find($this->noticeId);
-        if ($notice?->notifiable_type !== User::class) {
+        // Resolve the current address and account status together with the saved notice.
+        $user = User::query()->join('notifications', 'notifications.notifiable_id', '=', 'users.id')
+            ->where('notifications.id', $this->noticeId)->where('notifications.notifiable_type', User::class)
+            ->where('users.role', Role::STUDENT)->where('users.is_active', true)
+            ->whereNotNull('users.email_verified_at')
+            ->first(['users.id', 'users.name', 'users.email', 'notifications.data as notice_data']);
+
+        if (! $user) {
             return;
         }
 
-        $user = User::where('role', Role::STUDENT)->where('is_active', true)
-            ->whereNotNull('email_verified_at')->find($notice->notifiable_id);
-
-        if ($user && $reminders->stillRelevant($user, $notice->data)) {
-            Mail::to($user)->send(new StudentUpdate($notice->data));
+        $data = json_decode($user->notice_data, true, flags: JSON_THROW_ON_ERROR);
+        if ($reminders->stillRelevant($user, $data)) {
+            Mail::to($user)->send(new StudentUpdate($data));
         }
     }
 }
