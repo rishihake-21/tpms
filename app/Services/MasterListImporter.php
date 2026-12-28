@@ -349,7 +349,10 @@ class MasterListImporter
             $errors[] = 'The full name field is required and must not exceed 150 characters.';
         }
         $email = $row['institutional_email'];
-        if ($email !== null && (mb_strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
+        if ($email === null) {
+            // Registration matches this address, so a row without one could be claimed by anyone who knows the ID.
+            $errors[] = 'The institutional email field is required.';
+        } elseif (mb_strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $errors[] = 'The institutional email field must be a valid email address.';
         }
         if ($row['department_code'] === '' || mb_strlen($row['department_code']) > 20) {

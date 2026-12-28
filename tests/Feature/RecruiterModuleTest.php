@@ -257,7 +257,7 @@ class RecruiterModuleTest extends TestCase
         $this->semester($student, 2, 'VERIFIED', 9.0);
         $photo = $this->doc($student, 'PHOTO');
         $resume = $this->doc($student, 'RESUME', 'APPROVED', ['is_primary' => true]);
-        $application = $this->apply($student, $this->makeDrive($this->acme));
+        $application = $this->apply($student, $this->makeDrive($this->acme), 'SHORTLISTED');
 
         $this->asRecruiter();
         $card = $this->getJson('/api/recruiter/applicants')->assertOk()->json('data.0');
@@ -310,6 +310,33 @@ class RecruiterModuleTest extends TestCase
 
         $application->update(['stage' => 'REJECTED']);
         $this->assertFalse($this->getJson('/api/recruiter/applicants/' . $application->id)->json('data.student.contact.visible'));
+    }
+
+    public function test_the_resume_follows_the_contact_rule_because_it_repeats_contact_details(): void
+    {
+        $student = $this->makeStudent('A1');
+        $photo = $this->doc($student, 'PHOTO');
+        $resume = $this->doc($student, 'RESUME', 'APPROVED', ['is_primary' => true]);
+        $application = $this->apply($student, $this->makeDrive($this->acme), 'APPLIED');
+
+        $this->asRecruiter();
+        foreach (['APPLIED', 'REJECTED'] as $stage) {
+            $application->update(['stage' => $stage]);
+            $this->assertNull($this->getJson('/api/recruiter/applicants/' . $application->id)->assertOk()->json('data.resume'), $stage);
+            $this->get('/api/recruiter/documents/' . $resume->uuid)->assertForbidden();
+            $this->get('/api/documents/' . $resume->uuid . '/download')->assertForbidden();
+            // other approved files are unaffected
+            $this->get('/api/recruiter/documents/' . $photo->uuid)->assertOk();
+        }
+
+        $application->update(['stage' => 'SHORTLISTED']);
+        $this->assertSame($resume->uuid, $this->getJson('/api/recruiter/applicants/' . $application->id)->json('data.resume.uuid'));
+        $this->get('/api/recruiter/documents/' . $resume->uuid)->assertOk();
+
+        // colleges that screen on resumes can opt in to showing them at APPLIED
+        config(['tpms.recruiter.resume_visible_stages' => ['APPLIED', 'SHORTLISTED']]);
+        $application->update(['stage' => 'APPLIED']);
+        $this->get('/api/recruiter/documents/' . $resume->uuid)->assertOk();
     }
 
     public function test_the_full_card_lists_verified_records_with_their_documents(): void

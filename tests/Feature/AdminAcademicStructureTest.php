@@ -369,6 +369,25 @@ class AdminAcademicStructureTest extends TestCase
         }
     }
 
+    public function test_roster_import_requires_an_institutional_email_on_every_row(): void
+    {
+        $path = $this->writeTempCsv([
+            'university_id,full_name,institutional_email,department_code,branch_code,admission_type,admission_year,graduation_year,current_semester',
+            'NOMAIL001,No Mail,,CSE,CSE,REGULAR,2025,2029,3',
+        ]);
+
+        try {
+            app(MasterListImporter::class)->import($path, 'no-email');
+            $this->fail('A row without an institutional email was imported.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('institutional email field is required', json_encode($e->errors()));
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertDatabaseMissing('student_master_list', ['university_id' => 'NOMAIL001']);
+    }
+
     public function test_legacy_branch_code_reimport_preserves_division_when_department_is_unchanged(): void
     {
         $assignedDivision = Division::create([
