@@ -26,7 +26,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const T = TPMS;
     const { $, api, esc, fld, input, options, fillRows, pager, badge, lpa, fmtDate, dash, notice, openDrawer, closeDrawer, collect, clearErrors,

@@ -84,7 +84,7 @@
   </nav>
 </dialog>
 <script src="{{ asset('student-ui/portal.js') }}" defer></script>
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   window.TPMS = {
     urls: {
       login: @json(route('login')),

@@ -5,6 +5,10 @@ on:
     branches: [main, master]
   pull_request:
 
+# The test job only reads the code; keep the GITHUB_TOKEN read-only.
+permissions:
+  contents: read
+
 jobs:
   phpunit:
     runs-on: ubuntu-latest

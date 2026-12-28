@@ -97,7 +97,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const { $, $$, api, notice, collect, showErrors, clearErrors, fail, flash, toLocalInput, fromLocalInput } = TPMS;
     const driveId = @json($driveId);

@@ -398,6 +398,8 @@ class RecruiterModuleTest extends TestCase
         $inline = $this->get('/api/recruiter/documents/' . $uuid)->assertOk();
         $this->assertStringContainsString('inline', (string) $inline->headers->get('Content-Disposition'));
         $this->assertSame('nosniff', $inline->headers->get('X-Content-Type-Options'));
+        // The global security-headers middleware must not replace the document's sandbox policy.
+        $this->assertSame('sandbox', $inline->headers->get('Content-Security-Policy'));
 
         $download = $this->get('/api/recruiter/documents/' . $uuid . '?download=1')->assertOk();
         $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));

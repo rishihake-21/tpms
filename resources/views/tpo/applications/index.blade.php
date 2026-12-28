@@ -26,7 +26,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const { $, api, esc, fillRows, pager, badge, fmtDate, fail, syncQuery, readFilters, filterValues, debounce } = TPMS;
     const base = @json(url('/tpo/applications'));

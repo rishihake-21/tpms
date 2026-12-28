@@ -120,7 +120,7 @@
     </div>
 
 @if ($readiness->canApply())
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 (function () {
     'use strict';
     const checkboxes = [

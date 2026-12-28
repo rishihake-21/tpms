@@ -34,7 +34,7 @@
   @endif
   <link rel="stylesheet" href="{{ asset('css/tpms-portal.css') }}">
   @stack('styles')
-  <script>
+  <script nonce="{{ Vite::cspNonce() }}">
     /* Restore the sidebar state before first paint (no flash): icon rail by default at 1024px and below. */
     (function () {
       var c = window.innerWidth <= 1024;

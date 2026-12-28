@@ -16,7 +16,7 @@
       'OTHER' => 'Other',
   ];
 @endphp
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 (function () {
   'use strict';
   const T = window.TPMS;

@@ -88,7 +88,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const T = TPMS;
     const { $, $$, api, esc, fillRows, pager, badge, label, lpa, fmtDT, fmtDate, dash, notice, fail, toast, flash, confirmAction, debounce, SETTABLE, EMPLOYMENT } = T;

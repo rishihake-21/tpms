@@ -50,7 +50,7 @@
             <div style="position:relative">
                 <input class="in" id="password" type="password" name="password" required autocomplete="current-password">
                 <label class="rd" style="margin-top:12px;cursor:pointer">
-                    <input type="checkbox" id="showPassword" onclick="togglePassword()"> Show password
+                    <input type="checkbox" id="showPassword"> Show password
                 </label>
             </div>
             
@@ -81,12 +81,13 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
     function togglePassword() {
         const passwordInput = document.getElementById('password');
         const checkbox = document.getElementById('showPassword');
         passwordInput.type = checkbox.checked ? 'text' : 'password';
     }
+    document.getElementById('showPassword').addEventListener('click', togglePassword);
 </script>
 
 <style>

@@ -175,6 +175,12 @@ Install [ClamAV](https://docs.clamav.net/manual/Usage/Scanning.html) on each web
 
 All document uploads, including academic proofs, photos, and certificates, are scanned before storage. Uploaded roster CSVs are scanned before import. Detection returns a validation error (422). A scanner error or a 30-second timeout blocks the upload (503). Scanning is mandatory outside local and testing environments. Local development defaults to skipping scans until you set `TPMS_SCAN_UPLOADS=true`. Existing stored files are outside the upload check.
 
+### Security headers
+
+`App\Http\Middleware\SecurityHeaders` runs on every response. It sends `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy` and `Permissions-Policy`. Over HTTPS it also sends HSTS for one year. It sets a Content-Security-Policy that allows scripts only from the app's own origin or with the per-request nonce. Any new inline `<script>` needs `nonce="{{ Vite::cspNonce() }}"`. Inline event attributes such as `onclick="..."` are blocked, so bind events with `addEventListener` instead. Responses that set their own policy keep it; for example, document previews keep `sandbox`. Behind a TLS-terminating proxy, configure trusted proxies so `$request->isSecure()` is true.
+
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true` and `TPMS_SCAN_UPLOADS=true`.
+
 ## Seeded accounts
 
 `php artisan db:seed` creates 6 programmes, 14 departments with their divisions, demo students, companies and drives, then:

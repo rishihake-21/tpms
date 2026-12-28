@@ -46,7 +46,7 @@
             <input class="in" id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" minlength="10">
 
             <label class="rd" style="margin-top:12px;cursor:pointer">
-                <input type="checkbox" id="showResetPassword" onclick="toggleResetPassword()"> Show passwords
+                <input type="checkbox" id="showResetPassword"> Show passwords
             </label>
 
             @if ($errors->any())
@@ -67,12 +67,13 @@
         <p style="margin:28px 0 0;font-size:15px"><a href="{{ route('login') }}">&larr; Back to sign in</a></p>
     </div>
 </div>
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
     function toggleResetPassword() {
         const show = document.getElementById('showResetPassword').checked;
         document.getElementById('password').type = show ? 'text' : 'password';
         document.getElementById('password_confirmation').type = show ? 'text' : 'password';
     }
+    document.getElementById('showResetPassword').addEventListener('click', toggleResetPassword);
 </script>
 </body>
 </html>
