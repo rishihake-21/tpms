@@ -33,7 +33,9 @@ class DriveShareController extends Controller
         $events = AuditLog::where('subject_type', 'DriveShare')
             ->whereIn('subject_id', DriveShare::where('drive_id', $drive->id)->select('id'))
             ->latest('id')->simplePaginate(15, ['*'], 'events')->withQueryString();
+        // Only applications made under the older consent still need a contact-free check.
         $files = $this->applicants->resumes($drive)->where('a.stage','APPLIED')
+            ->whereRaw("coalesce((a.data_snapshot->'consent'->>'version')::int, 0) < ?", [SharedApplicants::FULL_RESUME_CONSENT])
             ->join('students as s', 's.id', '=', 'a.student_id')->addSelect('s.full_name')
             ->orderBy('a.id')->simplePaginate(20, ['*'], 'files')->withQueryString();
         $count = $this->applicants->eligible($drive)->count();

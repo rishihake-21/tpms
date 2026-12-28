@@ -96,6 +96,12 @@ class CompanyAccessController extends Controller
             if (! is_string($code) || ! preg_match('/^[0-9]{6}$/D', $code)
                 || ! hash_equals($share->code_hash, $this->digest($ref, $challenge, $code))) {
                 $share->increment('attempts');
+                // A new code resets `attempts`, so the link also has a lifetime limit.
+                $share->increment('failed_total');
+                if ($share->failed_total >= DriveShare::MAX_WRONG_CODES) {
+                    $share->update(['revoked_at'=>now(),'code_hash'=>null]);
+                    $share->activity('locked');
+                }
 
                 return false;
             }
@@ -126,7 +132,7 @@ class CompanyAccessController extends Controller
             $file = $files->get($app->id);
 
             return ['fields'=>$data->row($app), 'id'=>$app->id,
-                'resume'=>$file && ($file->cleared_at || $data->contactAllowed($app))];
+                'resume'=>$file && $data->resumeAllowed($app, $file)];
         });
         $share->activity('opened', ['page'=>$page->currentPage(),'count'=>$page->count()]);
 

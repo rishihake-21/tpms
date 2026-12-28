@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SharedApplicants
 {
+    // From this consent version the student agreed that the résumé, with whatever contact details are
+    // written in it, may reach the company before shortlisting.
+    public const FULL_RESUME_CONSENT = 3;
+
     // Both the HTML page and every download start with the same consent and drive boundary.
     public function eligible(PlacementDrive $drive): Builder
     {
@@ -65,13 +69,18 @@ class SharedApplicants
             ->select('documents.*', 'a.id as applicant', 'review.reviewed_at as cleared_at');
     }
 
+    /** $file must come from resumes(), which carries the TPO's clearance for this application. */
+    public function resumeAllowed(Application $application, Document $file): bool
+    {
+        return $file->cleared_at !== null
+            || $this->contactAllowed($application)
+            || (int) data_get($application->data_snapshot, 'consent.version') >= self::FULL_RESUME_CONSENT;
+    }
+
     public function permittedResume(PlacementDrive $drive, Application $application): ?Document
     {
-        $query = $this->resumes($drive)->where('a.id', $application->id);
-        if (! $this->contactAllowed($application)) {
-            $query->whereNotNull('review.reviewed_at');
-        }
+        $file = $this->resumes($drive)->where('a.id', $application->id)->first();
 
-        return $query->first();
+        return $file && $this->resumeAllowed($application, $file) ? $file : null;
     }
 }

@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 class ApplicationService
 {
     // Increment when the declarations on the application review page change.
-    public const CONSENT_VERSION = 2;
+    public const CONSENT_VERSION = 3;
 
     public function __construct(
         private EligibilityEngine $engine,

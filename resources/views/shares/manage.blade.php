@@ -13,7 +13,7 @@
 <form method="post" class="fields" action="{{ route('tpo.shares.send',$drive) }}">@csrf
 <label class="span">Company email<input type="email" name="recipient" required maxlength="254" placeholder="hr@company.com" value="{{ old('recipient') }}"></label>
 <label class="span share-check"><input type="checkbox" name="include_resumes" value="1"> Include résumés</label>
-<p class="span context">This allows approved résumés after shortlisting. For earlier access, review the files below and confirm they contain no personal contact details. The CSV never contains résumé links.</p>
+<p class="span context">Company sees approved résumés, with any contact details written in them, for students who agreed to that when applying. For older applications, résumés appear after shortlisting, or earlier if you clear a contact-free copy below. The CSV never contains résumé links.</p>
 <div class="span line"><button>Email secure link</button><small>Valid for 14 days · Email code required · Read only</small></div>
 </form>
 </section>
@@ -23,7 +23,7 @@
 <section><h2>Invitations</h2>
 @forelse($shares as $share)
 <article class="line">
-<div><strong>{{ $share->recipient }}</strong> · Link #{{ $share->id }}<p class="context">{{ $share->include_resumes ? 'List and permitted résumés' : 'List only' }} · {{ $share->revoked_at ? 'Disabled' : ($share->expires_at->isPast()?'Expired':'Expires') }} {{ ($share->revoked_at??$share->expires_at)->format('d M Y, H:i T') }}</p></div>
+<div><strong>{{ $share->recipient }}</strong> · Link #{{ $share->id }}<p class="context">{{ $share->include_resumes ? 'List and permitted résumés' : 'List only' }} · {{ $share->revoked_at ? 'Disabled' : ($share->expires_at->isPast()?'Expired':'Expires') }} {{ ($share->revoked_at??$share->expires_at)->timezone(config('tpms.timezone'))->format('d M Y, H:i T') }}{{ $share->failed_total >= \App\Models\DriveShare::MAX_WRONG_CODES ? ' · Too many wrong codes' : '' }}</p></div>
 @if(!$share->revoked_at && $share->expires_at->isFuture())
 <form method="post" action="{{ route('tpo.shares.revoke',[$drive,$share]) }}">@csrf<button class="secondary">Disable link</button></form>
 @endif
@@ -32,7 +32,7 @@
 @include('work.pager',['items'=>$shares,'label'=>'Invitations'])
 </section>
 <details @if(request()->has('files')) open @endif>
-<summary>Review résumés for early access</summary>
+<summary>Older applications: review résumés for early access</summary>
 <p>Check the file, including links and metadata, for phone numbers and personal email addresses. Only clear a contact-free copy. This applies to all résumé-enabled links for this drive and only to the reviewed version.</p>
 @forelse($files as $file)
 <article>
@@ -47,7 +47,7 @@
 @endif
 </form>
 </article>
-@empty<p>No approved résumés awaiting shortlisting.</p>@endforelse
+@empty<p>No older applications need a résumé check.</p>@endforelse
 @include('work.pager',['items'=>$files,'label'=>'Résumé reviews'])
 </details>
 <section><h2>Access history</h2>
@@ -58,7 +58,7 @@
 @if(isset($event->meta['application_id'])) · Application #{{ $event->meta['application_id'] }} @endif
 @if(isset($event->meta['count'])) · {{ $event->meta['count'] }} rows @endif
 <small> · Link #{{ $event->subject_id }}</small></div>
-<small>{{ $event->created_at->format('d M Y, H:i:s T') }}</small>
+<small>{{ $event->created_at->timezone(config('tpms.timezone'))->format('d M Y, H:i:s T') }}</small>
 </article>
 @empty<p>No activity yet.</p>@endforelse
 @include('work.pager',['items'=>$events,'label'=>'Share access history'])

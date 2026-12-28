@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class DriveShare extends Model
 {
+    public const MAX_WRONG_CODES = 20;
+
     protected $guarded = ['id'];
     protected $hidden = ['code_hash', 'token_hash'];
 

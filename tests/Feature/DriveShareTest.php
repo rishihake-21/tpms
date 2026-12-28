@@ -40,7 +40,7 @@ class DriveShareTest extends TestCase
 
     private function invite(bool $files = false): void
     {
-        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('AP101');
+        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('1 eligible applicant');
         $this->post($this->manage, ['recipient'=>'hiring@company.test','include_resumes'=>$files])
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->share = DriveShare::latest('id')->firstOrFail();
@@ -108,8 +108,51 @@ class DriveShareTest extends TestCase
         $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('Csv download');
     }
 
+    private function olderConsent(): void
+    {
+        $snapshot = $this->applicant->data_snapshot;
+        $snapshot['consent']['version'] = 2;
+        $this->applicant->update(['data_snapshot'=>$snapshot]);
+    }
+
+    public function test_current_consent_shares_resume_before_shortlisting_but_not_contact_fields(): void
+    {
+        $this->invite(true);
+        $this->unlock();
+        $file = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
+        Storage::disk($file->disk)->put($file->path,'full resume');
+        $this->get($this->gate.'/applicants')->assertOk()->assertSee('Download résumé')
+            ->assertDontSee('9876543210')->assertDontSee('private@home.test');
+        $this->assertSame('full resume',$this->get($this->gate.'/resume/'.$this->applicant->id)->assertOk()->streamedContent());
+    }
+
+    public function test_wrong_codes_disable_the_link_even_across_new_codes(): void
+    {
+        $this->invite();
+        for ($round=0; $round<4; $round++) {
+            $this->assertNull($this->share->refresh()->revoked_at);
+            $code = $this->code();
+            $wrong = $code === '000000' ? '111111' : '000000';
+            for ($attempt=0; $attempt<5; $attempt++) {
+                $this->post($this->gate.'/verify',['code'=>$wrong])->assertSessionHasErrors('code');
+            }
+            $this->travel(11)->minutes();
+        }
+        $this->assertNotNull($this->share->refresh()->revoked_at);
+        $this->assertDatabaseHas('audit_logs',['action'=>'share.locked','subject_id'=>$this->share->id]);
+        $this->get($this->link)->assertNotFound();
+    }
+
+    public function test_tpo_sees_link_times_in_campus_time(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-01 13:18', 'Asia/Kolkata'));
+        $this->invite();
+        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('Expires 15 Mar 2027, 13:18 IST');
+    }
+
     public function test_early_resume_needs_exact_file_clearance_and_is_removed_on_withdrawal(): void
     {
+        $this->olderConsent();
         $this->invite(true);
         $this->unlock();
         $file = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
@@ -204,6 +247,7 @@ class DriveShareTest extends TestCase
 
     public function test_new_primary_resume_cannot_inherit_clearance_or_application_consent(): void
     {
+        $this->olderConsent();
         $this->invite(true);
         $this->unlock();
         $first = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();

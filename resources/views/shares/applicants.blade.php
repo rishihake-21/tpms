@@ -8,7 +8,7 @@
 <section class="hr-list">
 <div class="hr-heading"><h2>Applicants</h2>
 @if($page->count())<a class="hr-button" href="{{ route('share.csv',$ref) }}">Download all applicants (CSV)</a>@endif</div>
-<p>Return shortlisted application IDs to the placement office. Contact details become available after shortlisting. Access and downloads are recorded.</p>
+<p>Return shortlisted application IDs to the placement office. Phone and personal email appear here after shortlisting. Access and downloads are recorded.</p>
 @forelse($rows as $row)
 <article>
 <div><small>Application #{{ $row['id'] }} · {{ $row['fields']['Stage'] }}</small>
