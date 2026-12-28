@@ -9,11 +9,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Public Sans', system-ui, sans-serif; }
+        .login-panel {width:520px;box-sizing:border-box;padding:clamp(32px,8vh,96px) 54px;max-width:100%;overflow-y:auto}
+        .login-panel .in {display:block;width:100%;padding:10px;border:1px solid #aab8c8;border-radius:5px}
+        .login-panel .lb {display:block;margin:15px 0 5px}
+        .login-panel .bt {padding:10px 14px;border-radius:5px;cursor:pointer}
+        @media(max-width:850px) {
+            .login-intro {display:none!important}
+            .login-panel {margin:auto;padding:28px 20px;max-height:100dvh}
+        }
     </style>
 </head>
 <body>
 <div style="display:flex;height:100vh;background:#fff">
-    <div style="flex:1;background:#3f4550;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:64px">
+    <div class="login-intro" style="flex:1;background:#3f4550;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:64px">
         <div style="display:flex;align-items:center;gap:16px">
             <!-- <img src="{{ asset('images/sanjivani logo.png') }}" alt="Sanjivani University" style="width:64px;height:64px;object-fit:contain;"> -->
             <div style="font-weight:700;font-size:20px;letter-spacing:.04em"> UNIVERSITY TPMS</div>
@@ -24,7 +32,7 @@
         </div>
         <div style="font-size:14px;color:#d5d9e0">&copy; 2026 University TPMS</div>
     </div>
-    <div style="width:520px;box-sizing:border-box;padding:96px 64px;max-width:100%;overflow-y:auto">
+    <div class="login-panel">
         <h2 style="margin:0 0 8px;font-size:28px">Sign in</h2>
         <p style="margin:0 0 8px;color:#4b5563;font-size:15px">Use your institutional account.</p>
         
@@ -39,6 +47,8 @@
                     <label class="rd"><input type="radio" name="role" value="tp_coordinator" @checked($selectedRole === 'tp_coordinator')> T&P Coordinator</label>
                     <label class="rd"><input type="radio" name="role" value="tpo" @checked($selectedRole === 'tpo')> TPO</label>
                     <label class="rd"><input type="radio" name="role" value="system_admin" @checked($selectedRole === 'system_admin')> System Admin</label>
+                    <label class="rd"><input type="radio" name="role" value="trainer" @checked($selectedRole === 'trainer')> Trainer</label>
+                    <label class="rd"><input type="radio" name="role" value="hod" @checked($selectedRole === 'hod')> Head of department</label>
                     <label class="rd"><input type="radio" name="role" value="recruiter" @checked($selectedRole === 'recruiter')> Recruiter</label>
                 </div>
             </fieldset>

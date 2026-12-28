@@ -80,6 +80,7 @@ class PlacementController extends Controller
             'offer_date' => $p->offer_date?->toDateString(),
             'joining_date' => $p->joining_date?->toDateString(),
             'status' => $p->status->value,
+            'accepted_at' => $p->accepted_at,
             'verified_at' => $p->verified_at,
         ];
     }

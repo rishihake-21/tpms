@@ -104,7 +104,12 @@ class PlacementService
             }
 
             $old = Arr::only($locked->attributesToArray(), array_keys($fields));
-            $locked->fill($fields)->save();
+            $locked->fill($fields);
+            if ($locked->status === PlacementStatus::OFFERED && $locked->isDirty() && $locked->accepted_at) {
+                $locked->accepted_at = null;
+                $this->audit->record('offer.reconfirmation_required', $locked, $locked->student_id);
+            }
+            $locked->save();
             if ($locked->wasChanged('ctc_lpa')) {
                 $this->policies->validateOffers($locked->student_id);
             }
@@ -121,7 +126,7 @@ class PlacementService
             $locked = Placement::query()->whereKey($placement->id)->lockForUpdate()->with('student.user')->firstOrFail();
             abort_unless($locked->status === PlacementStatus::OFFERED, 409, 'Only unverified offers can be marked declined.');
 
-            $locked->forceFill(['status' => PlacementStatus::DECLINED])->save();
+            $locked->forceFill(['status' => PlacementStatus::DECLINED, 'accepted_at' => null])->save();
 
             if ($locked->application_id !== null) {
                 $application = Application::query()->whereKey($locked->application_id)->lockForUpdate()->firstOrFail();

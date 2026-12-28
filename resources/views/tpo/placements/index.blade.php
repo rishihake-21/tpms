@@ -45,7 +45,7 @@
         fillRows($('#pl-rows'), items, (p) => [
           `<span class="name">${esc(p.student.full_name)}</span><span class="sub">${esc(p.student.university_id)}${p.student.division || p.student.branch ? ', ' + esc(p.student.division || p.student.branch) : ''}</span>`,
           esc(p.company || ''), esc(p.role_title), lpa(p.ctc_lpa), p.offer_date ? fmtDate(p.offer_date) : dash,
-          `<div class="stk">${badge('placement', p.status)}${p.application_id ? '' : '<span class="tag">Off-campus</span>'}</div>`,
+          `<div class="stk">${badge('placement', p.status)}${p.accepted_at ? '<span class="tag">Student accepted</span>' : ''}${p.application_id ? '' : '<span class="tag">Off-campus</span>'}</div>`,
           { html: actions(p), cls: 'act' },
         ], 'No placements match these filters.');
         pager($('#pager'), res, (n) => { page = n; load(); });

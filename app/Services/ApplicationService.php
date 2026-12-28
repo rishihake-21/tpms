@@ -209,6 +209,7 @@ class ApplicationService
             Application::query()->whereIn('id', $applications->pluck('id'))->update([
                 'stage' => $to->value,
                 'stage_updated_at' => $now,
+                'recommended_by' => null,
                 'updated_at' => $now,
             ]);
 
@@ -322,7 +323,7 @@ class ApplicationService
     private function move(Application $application, ApplicationStage $to, User $actor, ?string $remarks, string $auditAction): void
     {
         $from = $application->stage;
-        $application->forceFill(['stage' => $to, 'stage_updated_at' => now()])->save();
+        $application->forceFill(['stage' => $to, 'stage_updated_at' => now(), 'recommended_by' => null])->save();
 
         $this->interviews->releaseForStage([$application->id], $to, $actor);
         $this->history($application, $from, $to, $actor, $remarks);

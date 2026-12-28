@@ -1,0 +1,26 @@
+.wf-heading h1 {font-size:clamp(21px,3vw,28px);font-weight:700;letter-spacing:-.03em;margin:0 0 6px}
+.wf-heading p,.wf small,.wf .context {color:#506478;font-size:14px;line-height:1.55}
+.wf-heading p {margin:0 0 20px}
+.wf {display:grid;gap:18px;min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.wf section,.wf>details {background:white;border:1px solid #d8e1ea;border-radius:9px;padding:clamp(14px,2vw,24px);min-width:0}
+.wf h2,.wf summary {font-size:17px;font-weight:650;margin:0;color:#193f62}
+.wf summary {cursor:pointer}
+.wf details[open]>summary,.wf h2 {margin-bottom:12px}
+.wf h3,.wf p {margin:4px 0 8px}
+.wf article {padding:15px 0;border-top:1px solid #e5ebf0;min-width:0}
+.wf article:last-child {padding-bottom:0}
+.wf a {color:#165795;text-underline-offset:3px;text-decoration:underline}
+.wf .fields {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));align-items:end}
+.wf .span {grid-column:1/-1}
+.wf .line {display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.wf label {display:grid;gap:5px;font-size:13px;font-weight:600;min-width:0}
+.wf input,.wf select,.wf textarea {width:100%;min-width:0;max-width:100%;font:inherit;font-weight:400;color:#22374c;border:1px solid #bccad7;background:#fff;border-radius:5px;padding:9px}
+.wf button {border:1px solid #224e77;background:#224e77;color:white;border-radius:5px;padding:9px 15px;cursor:pointer;font:inherit;font-weight:600}
+.wf button:hover {background:#15395b;color:white}
+.wf .secondary {background:white;color:#224e77}
+.wf :focus-visible {outline:3px solid #87acd1;outline-offset:3px}
+.wf-warning,.wf-message {padding:12px;border-left:4px solid #ad5717;background:#fff4e9;margin:12px 0}
+.wf-message {background:#e9f5f1;border-color:#26755e}
+.wf .metric {display:block;font-size:23px;color:#17466f;font-variant-numeric:tabular-nums}
+.wf .sequence {padding-left:18px}
+.wf .pager {display:flex;gap:16px;margin-top:14px}

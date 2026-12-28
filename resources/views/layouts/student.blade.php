@@ -17,6 +17,8 @@
     'nav' => [
       ['label' => 'Placements', 'items' => [
         $nav('student.dashboard'), $nav('student.drives'), $nav('student.applications'),
+        ['career', 'Offers & outcomes', 'award', route('career')],
+        ['training', 'Training', 'calendar', route('training')],
         ['interviews', 'Interviews', 'calendar', route('student.applications').'#interviews'],
         ['saved', 'Saved drives', 'bookmark', route('student.dashboard', ['tab' => 'saved']).'#placement-drives'],
       ]],
