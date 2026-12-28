@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\DocumentStatus;
+use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\Application;
 use App\Models\Document;
@@ -26,7 +27,8 @@ class DocumentPolicy
 
     /**
      * A recruiter may open a document only if it is APPROVED (someone at the college has checked it) and
-     * its student has a live application to a drive of the recruiter's own company.
+     * its student has a live application to a drive of the recruiter's own company. A resume additionally
+     * needs that application to be at one of config('tpms.recruiter.resume_visible_stages').
      */
     private function recruiterMaySee(User $user, Document $document): bool
     {
@@ -39,6 +41,9 @@ class DocumentPolicy
             return false;
         }
 
-        return Application::query()->visibleToRecruiter($recruiter)->where('student_id', $document->student_id)->exists();
+        return Application::query()->visibleToRecruiter($recruiter)->where('student_id', $document->student_id)
+            // A resume repeats the contact details that stay hidden before shortlisting, so it follows the same stages.
+            ->when($document->document_type === DocumentType::RESUME, fn ($q) => $q->whereIn('stage', config('tpms.recruiter.resume_visible_stages')))
+            ->exists();
     }
 }

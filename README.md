@@ -59,7 +59,7 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 | `tp_coordinator` | Verification queue, students, drives, applications, and placements for **their own department only** (other departments return 404) |
 | `tpo` | University-wide, read access to students; manages companies, drives, applications, placements, reports; imports the master list |
 | `system_admin` | Manages programmes, departments, divisions and coordinator accounts, and can import the master list. **Gets no student academic or placement data.** |
-| `recruiter` | Read-only applicant cards for their own company's drives |
+| `recruiter` | Read-only applicant cards for their own company's drives. Phone, personal email and the resume appear only from `SHORTLISTED` onward (`tpms.recruiter.contact_visible_stages` / `resume_visible_stages`) |
 | `hod` | Defined in the `Role` enum but reserved for future use |
 
 ## Tech stack
@@ -136,6 +136,8 @@ university_id,full_name,institutional_email,program_code,department_code,divisio
 ```
 
 Older files that use `branch_code` instead of `program_code` and `division_code` are still accepted.
+
+Every row needs an `institutional_email`. Registration only succeeds with that exact address, which is what stops someone who knows a university ID from claiming another student's account. Roster entries imported before this rule without an email cannot be claimed until the file is re-imported with one.
 
 The import is all-or-nothing: if any row fails validation, nothing is imported. The TPO and system admin can also upload the CSV through `POST /api/master-list/import`.
 

@@ -49,6 +49,22 @@ class StudentModuleTest extends TestCase
         $this->assertDatabaseHas('students', ['university_id' => 'S900', 'admission_type' => 'LATERAL', 'department_id' => $this->cse->id]);
     }
 
+    public function test_a_roster_entry_without_an_institutional_email_cannot_be_claimed_online(): void
+    {
+        MasterListEntry::create([
+            'university_id' => 'S901', 'full_name' => 'No Email', 'institutional_email' => null,
+            'department_id' => $this->cse->id, 'branch_id' => $this->cseBranch->id,
+            'admission_type' => AdmissionType::REGULAR, 'admission_year' => 2025, 'graduation_year' => 2029, 'current_semester' => 3,
+        ]);
+
+        $this->postJson('/api/auth/register', [
+            'university_id' => 'S901', 'email' => 'anyone@example.test', 'password' => 'Password123', 'password_confirmation' => 'Password123',
+        ])->assertStatus(422)->assertJsonValidationErrors('university_id');
+
+        $this->assertDatabaseMissing('users', ['email' => 'anyone@example.test']);
+        $this->assertDatabaseHas('student_master_list', ['university_id' => 'S901', 'claimed_at' => null]);
+    }
+
     public function test_lateral_student_rules_for_diploma_and_semesters(): void
     {
         $lateral = $this->makeStudent('L001', AdmissionType::LATERAL, 3);

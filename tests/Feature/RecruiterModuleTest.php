@@ -257,7 +257,7 @@ class RecruiterModuleTest extends TestCase
         $this->semester($student, 2, 'VERIFIED', 9.0);
         $photo = $this->doc($student, 'PHOTO');
         $resume = $this->doc($student, 'RESUME', 'APPROVED', ['is_primary' => true]);
-        $application = $this->apply($student, $this->makeDrive($this->acme));
+        $application = $this->apply($student, $this->makeDrive($this->acme), 'SHORTLISTED');
 
         $this->asRecruiter();
         $card = $this->getJson('/api/recruiter/applicants')->assertOk()->json('data.0');

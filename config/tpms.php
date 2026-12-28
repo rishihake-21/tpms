@@ -34,6 +34,10 @@ return [
         // past the first screen. APPLIED and REJECTED applicants stay anonymous to the company.
         'contact_visible_stages' => ['SHORTLISTED', 'APTITUDE', 'TECHNICAL', 'HR', 'SELECTED', 'OFFER_RECEIVED', 'PLACED'],
 
+        // A resume normally carries the same phone and e-mail, so by default it follows the contact rule.
+        // Add 'APPLIED' here if recruiters must read resumes to shortlist (students consent to this when applying).
+        'resume_visible_stages' => ['SHORTLISTED', 'APTITUDE', 'TECHNICAL', 'HR', 'SELECTED', 'OFFER_RECEIVED', 'PLACED'],
+
         // Drive states whose applicants a recruiter may see (never DRAFT or CANCELLED).
         'visible_drive_statuses' => ['PUBLISHED', 'CLOSED'],
     ],
