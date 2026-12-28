@@ -37,8 +37,9 @@ class DriveShareController extends Controller
             ->join('students as s', 's.id', '=', 'a.student_id')->addSelect('s.full_name')
             ->orderBy('a.id')->simplePaginate(20, ['*'], 'files')->withQueryString();
         $count = $this->applicants->eligible($drive)->count();
+        $available = $this->applicants->downloadable($drive)->count();
 
-        return response()->view('shares.manage', compact('drive','shares','events','files','count'))
+        return response()->view('shares.manage', compact('drive','shares','events','files','count','available'))
             ->header('Cache-Control', 'private, no-store');
     }
 

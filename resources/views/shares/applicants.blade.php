@@ -9,6 +9,26 @@
 <div class="hr-heading"><h2>Applicants</h2>
 @if($page->count())<a class="hr-button" href="{{ route('share.csv',$ref) }}">Download all applicants (CSV)</a>@endif</div>
 <p>Return shortlisted application IDs to the placement office. Contact details become available after shortlisting. Access and downloads are recorded.</p>
+@if($share->include_resumes)
+<div class="hr-resumes">
+<strong>{{ $resumeCount }} {{ $resumeCount === 1 ? 'résumé' : 'résumés' }} available</strong>
+@if($resumeCount)
+<p>Match each file to its application ID in the CSV. Download individually below.@if($packs->isNotEmpty()) ZIP files cover all pages.@endif</p>
+@if($packs->isNotEmpty())
+<div class="hr-packs">
+@foreach($packs as $pack)
+<form method="post" action="{{ route('share.archive',$ref) }}">@csrf
+@foreach($pack as $id)<input type="hidden" name="applications[]" value="{{ $id }}">@endforeach
+<button class="secondary">@if($packs->count() === 1)Download all résumés (ZIP)@else ZIP {{ $loop->iteration }} · {{ $pack->count() }} files @endif</button>
+</form>
+@endforeach
+</div>
+@endif
+@else
+<p>Files appear after shortlisting or when the placement office clears a contact-free résumé for early viewing.</p>
+@endif
+</div>
+@endif
 @forelse($rows as $row)
 <article>
 <div><small>Application #{{ $row['id'] }} · {{ $row['fields']['Stage'] }}</small>

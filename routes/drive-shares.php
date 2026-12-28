@@ -22,6 +22,7 @@ Route::prefix('company')->middleware([PrivateDriveShare::class])->name('share.')
             Route::post('verify','verify')->middleware('throttle:20,10,drive-verify')->name('verify');
             Route::get('applicants','applicants')->name('applicants');
             Route::get('applicants.csv','export')->name('csv');
+            Route::post('resumes.zip', 'archive')->middleware('throttle:12,1,share-zip')->name('archive');
             Route::get('resume/{application}','resume')->whereNumber('application')->name('resume');
             Route::post('leave','leave')->name('leave');
         });

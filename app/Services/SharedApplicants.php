@@ -65,13 +65,16 @@ class SharedApplicants
             ->select('documents.*', 'a.id as applicant', 'review.reviewed_at as cleared_at');
     }
 
-    public function permittedResume(PlacementDrive $drive, Application $application): ?Document
+    /** Single-file links, ZIP contents, and both preview counts use identical rules. */
+    public function downloadable(PlacementDrive $drive): Builder
     {
-        $query = $this->resumes($drive)->where('a.id', $application->id);
-        if (! $this->contactAllowed($application)) {
-            $query->whereNotNull('review.reviewed_at');
-        }
+        $stages = array_diff(config('tpms.recruiter.contact_visible_stages'), ['APPLIED']);
 
-        return $query->first();
+        return $this->resumes($drive)
+            ->whereIn('documents.mime_type', ResumeDownload::mimeTypes())
+            ->where(function ($query) use ($stages) {
+                $query->whereIn('a.stage', $stages)->orWhereNotNull('review.reviewed_at');
+            })
+            ->orderBy('a.id');
     }
 }

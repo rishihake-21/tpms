@@ -13,7 +13,8 @@
 <form method="post" class="fields" action="{{ route('tpo.shares.send',$drive) }}">@csrf
 <label class="span">Company email<input type="email" name="recipient" required maxlength="254" placeholder="hr@company.com" value="{{ old('recipient') }}"></label>
 <label class="span share-check"><input type="checkbox" name="include_resumes" value="1"> Include résumés</label>
-<p class="span context">This allows approved résumés after shortlisting. For earlier access, review the files below and confirm they contain no personal contact details. The CSV never contains résumé links.</p>
+<p class="span context"><strong>{{ $available }} of {{ $count }} applicants have shareable résumés now.</strong>
+With this option enabled, HR can download approved files individually or in ZIP batches. Before shortlisting, <a href="#early-reviews">review each contact-free file</a> to release it. The CSV contains no résumé links.</p>
 <div class="span line"><button>Email secure link</button><small>Valid for 14 days · Email code required · Read only</small></div>
 </form>
 </section>
@@ -31,7 +32,7 @@
 @empty<p>No invitations sent yet.</p>@endforelse
 @include('work.pager',['items'=>$shares,'label'=>'Invitations'])
 </section>
-<details @if(request()->has('files')) open @endif>
+<details id="early-reviews" @if(request()->has('files') || ($count && $available < $count)) open @endif>
 <summary>Review résumés for early access</summary>
 <p>Check the file, including links and metadata, for phone numbers and personal email addresses. Only clear a contact-free copy. This applies to all résumé-enabled links for this drive and only to the reviewed version.</p>
 @forelse($files as $file)
@@ -56,7 +57,9 @@
 <article class="line">
 <div><strong>{{ str($event->action)->after('share.')->replace('_',' ')->ucfirst() }}</strong> · {{ $event->meta['recipient']??'' }}
 @if(isset($event->meta['application_id'])) · Application #{{ $event->meta['application_id'] }} @endif
-@if(isset($event->meta['count'])) · {{ $event->meta['count'] }} rows @endif
+@if(isset($event->meta['files']))
+· {{ $event->meta['count'] }} files · Application IDs {{ implode(', ', array_keys($event->meta['files'])) }}
+@elseif(isset($event->meta['count'])) · {{ $event->meta['count'] }} rows @endif
 <small> · Link #{{ $event->subject_id }}</small></div>
 <small>{{ $event->created_at->format('d M Y, H:i:s T') }}</small>
 </article>
