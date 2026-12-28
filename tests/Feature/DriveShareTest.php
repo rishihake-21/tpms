@@ -186,4 +186,40 @@ class DriveShareTest extends TestCase
         $this->travel(14)->days();
         $this->get($this->link)->assertNotFound();
     }
+
+    public function test_same_browser_does_not_reuse_grants_for_separate_invitations(): void
+    {
+        $this->invite();
+        $this->unlock();
+        $this->actingAs($this->tpo)->post($this->manage, ['recipient'=>'another@company.test'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        Auth::logout();
+        $second = DriveShare::latest('id')->firstOrFail();
+        $this->get(Mail::sent(DriveAccess::class)->last()->link)->assertRedirect();
+        $this->get(route('share.csv', $second->reference))->assertForbidden();
+        $this->get($this->gate.'/applicants')->assertOk();
+        $this->post($this->gate.'/leave')->assertOk();
+        $this->get($this->gate.'/applicants')->assertNotFound();
+    }
+
+    public function test_new_primary_resume_cannot_inherit_clearance_or_application_consent(): void
+    {
+        $this->invite(true);
+        $this->unlock();
+        $first = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
+        $review = $this->manage.'/review/'.$this->applicant->id.'/'.$first->uuid;
+        $this->actingAs($this->tpo)->post($review, ['action'=>'clear','checked'=>1])->assertSessionHasNoErrors();
+        Auth::logout();
+        $this->get($this->gate.'/applicants')->assertSee('Download résumé');
+        $next = $first->replicate();
+        $first->update(['status'=>'SUPERSEDED','is_primary'=>false]);
+        $next->uuid = (string) \Illuminate\Support\Str::uuid();
+        $next->path = 'r/replacement.pdf';
+        $next->version = 2;
+        $next->save();
+        Storage::disk($next->disk)->put($next->path,'new private file');
+        $this->get($this->gate.'/applicants')->assertOk()->assertDontSee('Download résumé');
+        $this->applicant->update(['stage'=>'SHORTLISTED']);
+        $this->get($this->gate.'/resume/'.$this->applicant->id)->assertNotFound();
+    }
 }

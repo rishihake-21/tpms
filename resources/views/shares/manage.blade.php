@@ -23,7 +23,7 @@
 <section><h2>Invitations</h2>
 @forelse($shares as $share)
 <article class="line">
-<div><strong>{{ $share->recipient }}</strong><p class="context">{{ $share->include_resumes ? 'List and permitted résumés' : 'List only' }} · {{ $share->revoked_at ? 'Disabled' : ($share->expires_at->isPast()?'Expired':'Expires') }} {{ ($share->revoked_at??$share->expires_at)->format('d M Y, H:i T') }}</p></div>
+<div><strong>{{ $share->recipient }}</strong> · Link #{{ $share->id }}<p class="context">{{ $share->include_resumes ? 'List and permitted résumés' : 'List only' }} · {{ $share->revoked_at ? 'Disabled' : ($share->expires_at->isPast()?'Expired':'Expires') }} {{ ($share->revoked_at??$share->expires_at)->format('d M Y, H:i T') }}</p></div>
 @if(!$share->revoked_at && $share->expires_at->isFuture())
 <form method="post" action="{{ route('tpo.shares.revoke',[$drive,$share]) }}">@csrf<button class="secondary">Disable link</button></form>
 @endif
