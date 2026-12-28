@@ -65,7 +65,9 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 
 ## Hiring, training and career workflows
 
-Run the two 28 December migrations with `php artisan migrate` after installing locked dependencies and building the assets. Check that every unclaimed roster entry has an institutional email before opening registration. Configure mail, the scheduler and upload scanning as documented below.
+For companies that only need applicants, use [Share with company](docs/company-sharing.md) from the drive page. HR can verify a mailbox and download the list without creating an account.
+
+Apply pending migrations, including the drive share tables, with `php artisan migrate` after installing locked dependencies and building the assets. Check that every unclaimed roster entry has an institutional email before opening registration. Configure mail, the scheduler and upload scanning as documented below.
 
 Provision staff in a trusted console. The password prompt is hidden. Use an existing department ID for a department head.
 

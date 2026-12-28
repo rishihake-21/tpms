@@ -1,0 +1,27 @@
+.wf label.share-check {display:flex;align-items:flex-start;gap:9px;padding:8px 0}
+.wf .share-check input {width:17px;height:17px;flex:none;margin:2px 0}
+.hr-page * {box-sizing:border-box}
+.hr-page {margin:0;background:#f3f6f9;color:#193249;font:15px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+.hr-page header {background:white;border-bottom:1px solid #d5dfe8;padding:18px 0}
+.hr-wrap {width:min(94%,960px);margin:auto}
+.hr-page header div,.hr-heading,.hr-list article {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.hr-page header span,.hr-page p {color:#4a6176}
+.hr-page main {padding:clamp(18px,4vw,48px) 0}
+.hr-page section {padding:clamp(18px,4vw,36px);background:white;border:1px solid #d5dfe8;border-radius:10px}
+.hr-page h1,.hr-page h2,.hr-page h3,.hr-page p {margin:4px 0 10px}
+.hr-page h1 {font-size:clamp(22px,4vw,30px);line-height:1.2;letter-spacing:-.03em}
+.hr-page small {font-size:13px;color:#426584;font-weight:600}
+.hr-auth {max-width:440px;margin:6vh auto}
+.hr-page form {margin:14px 0 0}
+.hr-page label {font-weight:600}
+.hr-page input {width:100%;font-size:22px;letter-spacing:.2em;border:1px solid #97aab9;padding:11px;margin:7px 0 12px;border-radius:6px}
+.hr-page button,.hr-page .hr-button {border:1px solid #194d76;color:white;background:#194d76;font:inherit;font-weight:600;padding:10px 16px;border-radius:6px;cursor:pointer;display:inline-block;text-decoration:none}
+.hr-page .secondary {background:white;color:#194d76}
+.hr-page a {color:#194d76;text-underline-offset:4px}
+.hr-page .hr-auth button {width:100%}
+.hr-page [role=alert] {color:#942b20}
+.hr-page :focus-visible {outline:3px solid #6194c4;outline-offset:3px}
+.hr-list {margin:18px 0}
+.hr-list article {padding:18px 0;border-top:1px solid #dae3eb}
+.hr-list article p,.hr-list article h3 {margin:2px 0}
+.hr-page .pager {display:flex;gap:16px}
