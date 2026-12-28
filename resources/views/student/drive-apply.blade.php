@@ -100,7 +100,7 @@
                     <p class="meta">Confirm all three statements to submit. Your eligibility will be checked again at submission.</p>
                     <div class="field"><label class="chk"><input type="checkbox" id="confirm-eligibility"> I confirm that I have reviewed the eligibility criteria.</label></div>
                     <div class="field"><label class="chk"><input type="checkbox" id="confirm-accuracy"> I confirm that my profile information is accurate to the best of my knowledge.</label></div>
-                    <div class="field"><label class="chk"><input type="checkbox" id="consent-sharing"> I consent to sharing my verified profile and approved resume with {{ $drive->company?->name ?? 'the recruiting company' }} for this recruitment process.</label></div>
+                    <div class="field"><label class="chk"><input type="checkbox" id="consent-sharing"> I agree that {{ $drive->company?->name ?? 'the recruiting company' }} may view and download my applicant details, verified academic results and approved résumé for this drive through a time-limited link. A résumé reviewed for contact details may be shared before shortlisting. TPMS releases my phone and personal email fields only after shortlisting.</label></div>
                 </section>
 
                 <section class="card">

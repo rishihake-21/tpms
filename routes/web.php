@@ -365,3 +365,4 @@ Route::middleware(['auth', 'role:system_admin'])
 // Separate recruiter workspace, protected by recruiter-specific access middleware.
 require __DIR__.'/recruiter-web.php';
 require __DIR__.'/workflows.php';
+require __DIR__.'/drive-shares.php';

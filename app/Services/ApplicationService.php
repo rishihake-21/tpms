@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 class ApplicationService
 {
     // Increment when the declarations on the application review page change.
-    public const CONSENT_VERSION = 1;
+    public const CONSENT_VERSION = 2;
 
     public function __construct(
         private EligibilityEngine $engine,
@@ -106,6 +106,7 @@ class ApplicationService
                     'stage_updated_at' => $now,
                     // Frozen proof of what the decision was based on, even if data changes later.
                     'data_snapshot' => [
+                        'resume_uuid' => $summary['resume']->uuid,
                         'consent' => [
                             'version' => self::CONSENT_VERSION,
                             'declarations' => array_map('boolval', $accepted),
