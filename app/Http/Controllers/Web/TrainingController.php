@@ -10,6 +10,7 @@ use App\Models\TrainingBatch;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -94,15 +95,16 @@ class TrainingController extends Controller
         $batch = $this->batches($request->user())->findOrFail($id);
         $data = $request->validate(['title' => 'required|string|max:120', 'venue' => 'required|string|max:150',
             'kind' => 'required|in:Workshop,Assessment,Mock interview', 'starts_at' => 'required|date_format:Y-m-d\\TH:i']);
+        // The form sends campus wall-clock time; it is stored in UTC.
+        $data['starts_at'] = Carbon::createFromFormat('Y-m-d\\TH:i', $data['starts_at'], config('tpms.timezone'))->utc()->toIso8601String();
         $session = DB::transaction(function () use ($data, $batch) {
             // Serialize scheduling across the trainer's batches.
             User::lockForUpdate()->findOrFail($batch->trainer_id);
             $busy = DB::table('training_sessions')->whereIn('batch_id', TrainingBatch::where('trainer_id', $batch->trainer_id)->select('id'))
-                ->where('starts_at', date('c', strtotime($data['starts_at'])))->exists();
+                ->where('starts_at', $data['starts_at'])->exists();
             if ($busy) {
                 throw ValidationException::withMessages(['starts_at' => 'This trainer already has a session at that time.']);
             }
-            $data['starts_at'] = date('c', strtotime($data['starts_at']));
             $session = DB::table('training_sessions')->insertGetId(['batch_id' => $batch->id] + $data);
             $this->audit->record('training.scheduled', $batch, null, null, ['session' => $session]);
 

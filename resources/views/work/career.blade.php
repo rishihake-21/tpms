@@ -55,7 +55,7 @@
 </form>
 @endif
 @foreach($updates->get($intern->id,[]) as $entry)
-<p><strong>{{ \Carbon\Carbon::parse($entry->created_at)->format('d M Y') }}</strong> · {{ $entry->progress }}</p>
+<p><strong>{{ \Carbon\Carbon::parse($entry->created_at)->timezone(config('tpms.timezone'))->format('d M Y') }}</strong> · {{ $entry->progress }}</p>
 @if($entry->feedback)<p>Placement office — {{ $entry->feedback }}</p>
 @elseif(!$personal)
 <form class="fields" method="post" action="{{ route('career.feedback',$entry->id) }}">@csrf

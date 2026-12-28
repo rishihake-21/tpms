@@ -23,7 +23,7 @@
 <article>
 <div class="line"><strong>{{ $entry->company }}</strong><span>{{ $entry->completed_at ? 'Completed' : ($entry->follow_up ? 'Follow up by '.$entry->follow_up : 'No date set') }}</span></div>
 <p>{{ $entry->summary }}</p>
-<div class="line"><small>{{ $entry->owner }} · {{ \Carbon\Carbon::parse($entry->created_at)->format('d M Y') }}</small>
+<div class="line"><small>{{ $entry->owner }} · {{ \Carbon\Carbon::parse($entry->created_at)->timezone(config('tpms.timezone'))->format('d M Y') }}</small>
 @if(!$entry->completed_at && $entry->owner_id===auth()->id())
 <form method="post" action="{{ route('tpo.complete',$entry->id) }}">@csrf<button class="secondary">Mark complete</button></form>
 @endif</div>

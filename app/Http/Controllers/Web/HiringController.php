@@ -13,6 +13,7 @@ use App\Services\AuditLogger;
 use App\Services\DriveService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class HiringController extends Controller
@@ -53,11 +54,14 @@ class HiringController extends Controller
     {
         $company = $request->attributes->get('recruiter')->company_id;
         $rules = Arr::only(DriveRules::rules(false), ['title', 'description', 'employment_type', 'ctc_lpa', 'location', 'graduation_year', 'application_deadline']);
-        foreach (['description', 'employment_type', 'application_deadline'] as $field) {
+        foreach (['description', 'employment_type'] as $field) {
             $rules[$field] = ['required', ...array_diff($rules[$field], ['sometimes', 'nullable'])];
         }
-        $rules['application_deadline'][] = 'date_format:Y-m-d\\TH:i';
+        $rules['application_deadline'] = ['required', 'date_format:Y-m-d\\TH:i'];
         $data = $request->validate($rules);
+        // Same convention as the TPO drive form: campus wall-clock time in, UTC stored.
+        $data['application_deadline'] = Carbon::createFromFormat('Y-m-d\\TH:i', $data['application_deadline'], config('tpms.timezone'))->utc()->toIso8601String();
+        validator($data, ['application_deadline' => 'after:now'])->validate();
         DB::transaction(function () use ($request, $company, $data) {
             $job = JobProposal::create(['company_id' => $company, 'submitted_by' => $request->user()->id, 'details' => $data]);
             $this->audit->record('proposal.submitted', $job, null);

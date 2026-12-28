@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Application;
 use App\Models\Experience;
 use App\Models\JobProposal;
+use App\Models\PlacementDrive;
 use App\Models\Recruiter;
 use App\Models\TrainingBatch;
 use App\Models\User;
 use App\Services\PlacementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CreatesDriveFixtures;
 use Tests\TestCase;
@@ -102,6 +104,33 @@ class PlacementWorkflowsTest extends TestCase
         $this->actingAs($alice->user)->get('/training')->assertOk()->assertSee('Placement lab');
         $this->get($url)->assertOk()->assertSee('Use an example')->assertSee('7 pts')->assertDontSee('Book another slot')->assertDontSee('BB1');
         $this->post($save, $payload)->assertForbidden();
+    }
+
+    public function test_session_and_proposal_times_are_entered_and_shown_in_campus_time(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-01 12:00', 'Asia/Kolkata'));
+        $this->makeStudent('AA1');
+        $trainer = $this->staff('trainer');
+        $this->actingAs($this->tpo)->post('/training', ['title' => 'Lab', 'skill' => 'Aptitude', 'target' => 70, 'trainer_id' => $trainer->id,
+            'graduation_year' => 2029, 'department_id' => $this->cse->id])->assertSessionHasNoErrors();
+        $url = '/training/'.TrainingBatch::firstOrFail()->id;
+
+        // One hour ago on the campus clock, so attendance is already open.
+        $this->actingAs($trainer)->post("$url/sessions", ['title' => 'Test 1', 'kind' => 'Assessment', 'venue' => 'Lab 1', 'starts_at' => '2027-03-01T11:00'])->assertSessionHasNoErrors();
+        $this->assertTrue(Carbon::parse(DB::table('training_sessions')->value('starts_at'))->equalTo(Carbon::parse('2027-03-01 05:30', 'UTC')));
+        $this->get($url)->assertOk()->assertSee('01 Mar 2027 · 11:00 IST')->assertDontSee('Attendance opens when');
+
+        $drive = $this->drive();
+        $rec = $this->staff('recruiter');
+        Recruiter::create(['user_id' => $rec->id, 'company_id' => $drive->company_id, 'is_active' => true, 'active_from' => today(), 'created_by' => $this->tpo->id]);
+        $payload = ['title' => 'Analyst', 'description' => 'Reporting work', 'graduation_year' => 2029, 'employment_type' => 'FULL_TIME'];
+        $this->actingAs($rec)->post('/recruiter/proposals', $payload + ['application_deadline' => '2027-03-01T11:59'])->assertSessionHasErrors('application_deadline');
+        $this->post('/recruiter/proposals', $payload + ['application_deadline' => '2027-03-10T17:00'])->assertSessionHasNoErrors();
+        $this->get('/recruiter/hiring')->assertOk()->assertSee('10 Mar 2027, 17:00 IST');
+        $job = JobProposal::firstOrFail();
+        $this->actingAs($this->tpo)->post('/tpo/proposals/'.$job->id, ['decision' => 'Approved'])->assertSessionHasNoErrors();
+        $deadline = PlacementDrive::findOrFail($job->refresh()->drive_id)->application_deadline;
+        $this->assertTrue($deadline->equalTo(Carbon::parse('2027-03-10 11:30', 'UTC')));
     }
 
     public function test_department_head_uses_own_department_and_cannot_train(): void

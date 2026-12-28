@@ -10,7 +10,7 @@
 <form class="fields" method="post" action="{{ route('training.schedule',$batch) }}">@csrf
 <label>Session name<input required name="title" maxlength="120" value="{{ old('title') }}"></label>
 <label>Format<select name="kind">@foreach(['Workshop','Assessment','Mock interview'] as $kind)<option @selected(old('kind')===$kind)>{{ $kind }}</option>@endforeach</select></label>
-<label>Start ({{ config('app.timezone') }})<input required type="datetime-local" name="starts_at" value="{{ old('starts_at') }}"></label>
+<label>Start ({{ config('tpms.timezone') }})<input required type="datetime-local" name="starts_at" value="{{ old('starts_at') }}"></label>
 <label>Venue or meeting link<input name="venue" required maxlength="150" value="{{ old('venue') }}"></label>
 <div><button>Schedule session</button></div>
 </form></details>
@@ -27,7 +27,7 @@
 <section><h2>Sessions</h2>
 @forelse($sessions as $lesson)
 <article>
-<div class="line"><strong>{{ $lesson->title }}</strong><span>{{ \Carbon\Carbon::parse($lesson->starts_at)->timezone(config('app.timezone'))->format('d M Y · H:i T') }}</span></div>
+<div class="line"><strong>{{ $lesson->title }}</strong><span>{{ \Carbon\Carbon::parse($lesson->starts_at)->timezone(config('tpms.timezone'))->format('d M Y · H:i T') }}</span></div>
 <p>{{ $lesson->kind }} · {{ $lesson->venue }}</p>
 @if($personal)
 @php($result=$mine->get($lesson->id))

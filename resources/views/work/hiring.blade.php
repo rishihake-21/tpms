@@ -16,7 +16,7 @@
 <label>Location<input name="location" value="{{ old('location') }}"></label>
 <label>CTC in ₹ lakh per year<input type="number" min="0" max="1000" step=".01" name="ctc_lpa" value="{{ old('ctc_lpa') }}"></label>
 <label>Graduation year<input name="graduation_year" type="number" value="{{ old('graduation_year',now()->year+1) }}" required></label>
-<label>Apply by ({{ config('app.timezone') }})<input name="application_deadline" type="datetime-local" value="{{ old('application_deadline') }}" required></label>
+<label>Apply by ({{ config('tpms.timezone') }})<input name="application_deadline" type="datetime-local" value="{{ old('application_deadline') }}" required></label>
 <label class="span">Responsibilities, requirements and stipend if applicable<textarea name="description" rows="4" maxlength="5000" required>{{ old('description') }}</textarea></label>
 <div><button>Submit for review</button></div>
 </form></details>
@@ -25,7 +25,7 @@
 @forelse($proposals as $job)
 <article>
 <div class="line"><strong>{{ $job->company->name }} · {{ $job->details['title'] }}</strong><span>{{ $job->status }}</span></div>
-<p class="context">{{ str_replace('_',' ', $job->details['employment_type']) }} · Class of {{ $job->details['graduation_year'] }} · {{ $job->details['location'] ?? 'Location pending' }} · {{ isset($job->details['ctc_lpa']) ? '₹'.$job->details['ctc_lpa'].' LPA' : 'See terms' }} · Apply by {{ \Carbon\Carbon::parse($job->details['application_deadline'])->format('d M Y, H:i T') }}</p>
+<p class="context">{{ str_replace('_',' ', $job->details['employment_type']) }} · Class of {{ $job->details['graduation_year'] }} · {{ $job->details['location'] ?? 'Location pending' }} · {{ isset($job->details['ctc_lpa']) ? '₹'.$job->details['ctc_lpa'].' LPA' : 'See terms' }} · Apply by {{ \Carbon\Carbon::parse($job->details['application_deadline'])->timezone(config('tpms.timezone'))->format('d M Y, H:i T') }}</p>
 <p>{{ $job->details['description'] }}</p>
 @if($job->feedback)<p>Review note — {{ $job->feedback }}</p>@endif
 @if(!$recruiter && $job->status==='Pending')
