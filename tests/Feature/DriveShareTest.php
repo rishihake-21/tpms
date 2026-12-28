@@ -40,7 +40,12 @@ class DriveShareTest extends TestCase
 
     private function invite(bool $files = false): void
     {
-        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('AP101');
+        $review = $this->actingAs($this->tpo)->get($this->manage)->assertOk();
+        if ($this->applicant->stage->value === 'APPLIED') {
+            $review->assertSee('AP101');
+        } else {
+            $review->assertDontSee('AP101')->assertSee('1 of 1 applicants have shareable résumés');
+        }
         $this->post($this->manage, ['recipient'=>'hiring@company.test','include_resumes'=>$files])
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->share = DriveShare::latest('id')->firstOrFail();
