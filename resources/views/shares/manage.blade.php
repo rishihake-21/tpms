@@ -13,7 +13,8 @@
 <form method="post" class="fields" action="{{ route('tpo.shares.send',$drive) }}">@csrf
 <label class="span">Company email<input type="email" name="recipient" required maxlength="254" placeholder="hr@company.com" value="{{ old('recipient') }}"></label>
 <label class="span share-check"><input type="checkbox" name="include_resumes" value="1"> Include résumés</label>
-<p class="span context">Company sees approved résumés, with any contact details written in them, for students who agreed to that when applying. For older applications, résumés appear after shortlisting, or earlier if you clear a contact-free copy below. The CSV never contains résumé links.</p>
+<p class="span context"><strong>{{ $available }} of {{ $count }} applicants have shareable résumés now.</strong>
+With this option enabled, HR can download them individually or in ZIP batches, before shortlisting too. A résumé can contain a phone number or email. The CSV contains no résumé links.</p>
 <div class="span line"><button>Email secure link</button><small>Valid for 14 days · Email code required · Read only</small></div>
 </form>
 </section>
@@ -31,32 +32,15 @@
 @empty<p>No invitations sent yet.</p>@endforelse
 @include('work.pager',['items'=>$shares,'label'=>'Invitations'])
 </section>
-<details @if(request()->has('files')) open @endif>
-<summary>Older applications: review résumés for early access</summary>
-<p>Check the file, including links and metadata, for phone numbers and personal email addresses. Only clear a contact-free copy. This applies to all résumé-enabled links for this drive and only to the reviewed version.</p>
-@forelse($files as $file)
-<article>
-<div class="line"><strong>#{{ $file->applicant }} · {{ $file->full_name }}</strong>
-<a href="{{ route('documents.download',$file->uuid) }}">Download version {{ $file->version }} for review</a></div>
-<form method="post" class="line" action="{{ route('tpo.shares.review',[$drive,$file->applicant,$file->uuid]) }}">@csrf
-@if($file->cleared_at)
-<span>Cleared for early access</span><button class="secondary" name="action" value="remove">Remove clearance</button>
-@else
-<label class="share-check"><input type="checkbox" name="checked" value="1" required> I checked this version and it contains no phone number or personal email.</label>
-<button name="action" value="clear">Allow early access</button>
-@endif
-</form>
-</article>
-@empty<p>No older applications need a résumé check.</p>@endforelse
-@include('work.pager',['items'=>$files,'label'=>'Résumé reviews'])
-</details>
 <section><h2>Access history</h2>
 <p class="context">Access is attributed to the verified mailbox. Disabling a link cannot recall files already saved.</p>
 @forelse($events as $event)
 <article class="line">
 <div><strong>{{ str($event->action)->after('share.')->replace('_',' ')->ucfirst() }}</strong> · {{ $event->meta['recipient']??'' }}
 @if(isset($event->meta['application_id'])) · Application #{{ $event->meta['application_id'] }} @endif
-@if(isset($event->meta['count'])) · {{ $event->meta['count'] }} rows @endif
+@if(isset($event->meta['files']))
+· {{ $event->meta['count'] }} files · Application IDs {{ implode(', ', array_keys($event->meta['files'])) }}
+@elseif(isset($event->meta['count'])) · {{ $event->meta['count'] }} rows @endif
 <small> · Link #{{ $event->subject_id }}</small></div>
 <small>{{ $event->created_at->timezone(config('tpms.timezone'))->format('d M Y, H:i:s T') }}</small>
 </article>

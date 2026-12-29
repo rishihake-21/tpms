@@ -7,10 +7,11 @@ use App\Mail\DriveAccess;
 use App\Models\DriveShare;
 use App\Services\DriveShareMail;
 use App\Services\SharedApplicants;
+use App\Services\ResumeDownload;
 use App\Support\CsvSafe;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use ZipArchive;
 
 class CompanyAccessController extends Controller
 {
@@ -126,17 +127,20 @@ class CompanyAccessController extends Controller
         $share = $this->verified($request, $ref);
         $drive = $share->drive;
         $page = $data->applicants($drive)->simplePaginate(25);
-        $files = $share->include_resumes ? $data->resumes($drive)
-            ->whereIn('a.id', $page->pluck('id'))->get()->keyBy('applicant') : collect();
-        $rows = $page->getCollection()->map(function ($app) use ($data, $files) {
-            $file = $files->get($app->id);
-
-            return ['fields'=>$data->row($app), 'id'=>$app->id,
-                'resume'=>$file && $data->resumeAllowed($app, $file)];
-        });
+        $files = $share->include_resumes
+            ? $data->downloadable($drive)->select('a.id as applicant')->get()->pluck('applicant')
+            : collect();
+        $available = $files->flip();
+        $rows = $page->getCollection()->map(fn ($app) => [
+            'fields' => $data->row($app),
+            'id' => $app->id,
+            'resume' => $available->has($app->id),
+        ]);
+        $resumeCount = $files->count();
+        $packs = class_exists(ZipArchive::class) ? $files->chunk(ResumeDownload::BATCH_SIZE) : collect();
         $share->activity('opened', ['page'=>$page->currentPage(),'count'=>$page->count()]);
 
-        return view('shares.applicants', compact('drive','ref','page','rows'));
+        return view('shares.applicants', compact('drive','ref','page','rows','share','resumeCount','packs'));
     }
 
     public function export(Request $request, string $ref, SharedApplicants $data)
@@ -161,21 +165,60 @@ class CompanyAccessController extends Controller
         }, 'drive-'.$share->drive_id.'-applicants.csv', ['Content-Type'=>'text/csv; charset=UTF-8']);
     }
 
-    public function resume(Request $request, string $ref, int $application, SharedApplicants $data)
+    public function resume(Request $request, string $ref, int $application, SharedApplicants $data, ResumeDownload $download)
     {
         $share = $this->verified($request, $ref);
         abort_unless($share->include_resumes, 404);
-        $app = $data->eligible($share->drive)->findOrFail($application);
-        $document = $data->permittedResume($share->drive, $app);
-        abort_unless($document, 404);
-        $disk = Storage::disk($document->disk);
-        abort_unless($disk->exists($document->path), 404);
-        $extension = match ($document->mime_type) {
-            'application/pdf'=>'pdf', 'image/jpeg'=>'jpg', 'image/png'=>'png', default=>abort(404),
-        };
-        $share->activity('resume_download', ['application_id'=>$app->id,'document_id'=>$document->id]);
+        $document = $data->downloadable($share->drive)->where('a.id', $application)->firstOrFail();
+        $stream = $download->file($document);
+        $this->release($request, $ref, $data, [$application => $document->id], false);
 
-        return $disk->download($document->path, 'applicant-'.$app->id.'.'.$extension, ['Content-Type'=>$document->mime_type]);
+        return $this->attachment($stream, $download->name($document), $document->mime_type);
+    }
+
+    public function archive(Request $request, string $ref, SharedApplicants $data, ResumeDownload $download)
+    {
+        $share = $this->verified($request, $ref);
+        abort_unless($share->include_resumes && class_exists(ZipArchive::class), 404);
+        $ids = $request->validate([
+            'applications' => ['required', 'array', 'min:1', 'max:'.ResumeDownload::BATCH_SIZE],
+            'applications.*' => ['integer', 'distinct', 'min:1'],
+        ])['applications'];
+        $documents = $data->downloadable($share->drive)->whereIn('a.id', $ids)->get();
+        abort_unless($documents->count() === count($ids), 404);
+
+        $stream = $download->archive($documents);
+        $this->release($request, $ref, $data, $documents->pluck('id', 'applicant')->all(), true);
+        $name = 'drive-'.$share->drive_id.'-resumes-'.$documents->first()->applicant.'-'.$documents->last()->applicant.'.zip';
+
+        return $this->attachment($stream, $name, 'application/zip');
+    }
+
+    // Recheck the exact file set after reading storage, including any withdrawals or link revocations.
+    private function release(Request $request, string $ref, SharedApplicants $data, array $expected, bool $archive): void
+    {
+        $share = $this->verified($request, $ref);
+        abort_unless($share->include_resumes, 404);
+        $current = $data->downloadable($share->drive)->whereIn('a.id', array_keys($expected))
+            ->get()->pluck('id', 'applicant')->all();
+        abort_unless($current === $expected, 409);
+
+        if ($archive) {
+            $share->activity('resume_archive', ['count' => count($current), 'files' => $current]);
+        } else {
+            $share->activity('resume_download', ['application_id' => array_key_first($current), 'document_id' => reset($current)]);
+        }
+    }
+
+    private function attachment($stream, string $name, string $mime)
+    {
+        return response()->streamDownload(function () use ($stream) {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, $name, ['Content-Type' => $mime]);
     }
 
     public function leave(Request $request, string $ref)

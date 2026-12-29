@@ -11,7 +11,7 @@ class PrivateDriveShare
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        if (in_array($response->getStatusCode(), [403, 404, 429], true)) {
+        if (in_array($response->getStatusCode(), [403, 404, 409, 429], true)) {
             $status = $response->getStatusCode();
             $retry = $response->headers->get('Retry-After');
             $response = response()->view('shares.unavailable', ['status'=>$status], $status);

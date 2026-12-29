@@ -9,10 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SharedApplicants
 {
-    // From this consent version the student agreed that the résumé, with whatever contact details are
-    // written in it, may reach the company before shortlisting.
-    public const FULL_RESUME_CONSENT = 3;
-
     // Both the HTML page and every download start with the same consent and drive boundary.
     public function eligible(PlacementDrive $drive): Builder
     {
@@ -52,7 +48,7 @@ class SharedApplicants
         ];
     }
 
-    // A new upload cannot inherit another file's review or a past application's consent.
+    // Only the file submitted with the application: a later upload does not inherit its consent.
     public function resumes(PlacementDrive $drive): Builder
     {
         return Document::query()
@@ -63,24 +59,14 @@ class SharedApplicants
             ->whereRaw("((a.data_snapshot->>'resume_uuid') = documents.uuid::text
                 OR (a.data_snapshot->'consent'->>'version' = '1'
                     AND a.data_snapshot->>'resume_uuid' IS NULL AND documents.reviewed_at <= a.applied_at))")
-            ->leftJoin('drive_resume_reviews as review', function ($join) {
-                $join->on('review.application_id', '=', 'a.id')->on('review.document_id', '=', 'documents.id');
-            })
-            ->select('documents.*', 'a.id as applicant', 'review.reviewed_at as cleared_at');
+            ->select('documents.*', 'a.id as applicant');
     }
 
-    /** $file must come from resumes(), which carries the TPO's clearance for this application. */
-    public function resumeAllowed(Application $application, Document $file): bool
+    /** Single-file links, ZIP contents, and both preview counts use identical rules. */
+    public function downloadable(PlacementDrive $drive): Builder
     {
-        return $file->cleared_at !== null
-            || $this->contactAllowed($application)
-            || (int) data_get($application->data_snapshot, 'consent.version') >= self::FULL_RESUME_CONSENT;
-    }
-
-    public function permittedResume(PlacementDrive $drive, Application $application): ?Document
-    {
-        $file = $this->resumes($drive)->where('a.id', $application->id)->first();
-
-        return $file && $this->resumeAllowed($application, $file) ? $file : null;
+        return $this->resumes($drive)
+            ->whereIn('documents.mime_type', ResumeDownload::mimeTypes())
+            ->orderBy('a.id');
     }
 }

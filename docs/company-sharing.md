@@ -4,7 +4,7 @@
 
 1. Open a published or closed drive and choose **Share with company**. Verify the recipient with your existing company contact. A one-time code confirms control of a mailbox, so selecting the right address matters.
 2. Enter one address. Leave **Include résumés** off for a list-only invitation. Click **Email secure link**. Give each HR contact their own invitation.
-3. With **Include résumés** on, HR can download the approved résumé of every applicant who agreed to that when applying (application declaration version 3 or later), before shortlisting too. A résumé can carry a phone number or email, and students are told so. For older applications, use **Older applications: review résumés for early access**: check the exact file, including links and metadata, and clear it only if it has no phone number or personal email. TPMS does not redact or rewrite PDFs.
+3. With **Include résumés** on, HR can download the approved résumé of every consented applicant, before shortlisting too. A résumé can carry a phone number or email, and the apply page tells students so. TPMS does not redact or rewrite PDFs.
 4. HR returns application IDs through the agreed channel. Use the existing bulk stage change in **Applications**. External guests cannot modify applications or create jobs.
 5. **Disable link** stops new access and downloads even in a verified session. Check **Access history** for the invited address, link number, timestamps, views and download requests. Audit entries document requests, not proof of receipt. Stored copies cannot be recalled.
 
@@ -23,3 +23,11 @@ The system excludes applications without recorded sharing consent for the same c
 - Configure a delivery mailer such as SMTP and a valid sender. Invitations and codes send synchronously. The log and array mailers are disabled outside tests for this flow. A failed invitation is disabled automatically.
 - Exclude `/company/*` from caching, analytics and request-body capture. Redact invitation paths and email contents in reverse proxy and delivery logs. Protect the mail and audit systems as student-data infrastructure.
 - Use a dedicated empty PostgreSQL test database for `php artisan test --filter=DriveShareTest`. The tests fake email delivery. Verify the mail transport with an internal test mailbox and synthetic drive before production use.
+
+## Résumé downloads
+
+On the TPO invitation form, check **Include résumés** to enable company downloads. The form shows how many applicants currently have a permitted résumé. List-only invitations stay list-only. If a recipient needs different permissions, disable their old link and send a new invitation.
+
+The company page offers a single download beside each eligible applicant and ZIP downloads across the entire drive in groups of up to 25. Match `applicant-123.pdf` to application ID 123 in the CSV. No original filenames, internal storage paths or résumé URLs are included. Each download rechecks file size and SHA-256 against the approved document and rechecks access after preparing the file. If an application is withdrawn, a résumé is replaced or a link is disabled, refresh the list before trying again. A ZIP request fails as a whole if any file no longer qualifies. Access history records the mailbox, application IDs and document IDs.
+
+Enable PHP's ZIP extension for bulk downloads. Without it, individual downloads still work. Use a private, writable OS temporary directory with space for the inputs and archive (about 250 MiB per concurrent batch at the default 5 MiB limit). No generated archives are saved to public storage.

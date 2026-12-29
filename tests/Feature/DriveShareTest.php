@@ -40,7 +40,7 @@ class DriveShareTest extends TestCase
 
     private function invite(bool $files = false): void
     {
-        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('1 eligible applicant');
+        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('Invite an HR contact');
         $this->post($this->manage, ['recipient'=>'hiring@company.test','include_resumes'=>$files])
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->share = DriveShare::latest('id')->firstOrFail();
@@ -108,22 +108,25 @@ class DriveShareTest extends TestCase
         $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('Csv download');
     }
 
-    private function olderConsent(): void
-    {
-        $snapshot = $this->applicant->data_snapshot;
-        $snapshot['consent']['version'] = 2;
-        $this->applicant->update(['data_snapshot'=>$snapshot]);
-    }
-
-    public function test_current_consent_shares_resume_before_shortlisting_but_not_contact_fields(): void
+    public function test_resume_is_shared_before_shortlisting_but_contact_fields_are_not(): void
     {
         $this->invite(true);
         $this->unlock();
         $file = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
-        Storage::disk($file->disk)->put($file->path,'full resume');
-        $this->get($this->gate.'/applicants')->assertOk()->assertSee('Download résumé')
-            ->assertDontSee('9876543210')->assertDontSee('private@home.test');
-        $this->assertSame('full resume',$this->get($this->gate.'/resume/'.$this->applicant->id)->assertOk()->streamedContent());
+        $this->storeResume($file,'full resume');
+        $url = $this->gate.'/resume/'.$this->applicant->id;
+        foreach ([2, 3] as $version) {
+            $snapshot = $this->applicant->data_snapshot;
+            $snapshot['consent']['version'] = $version;
+            $this->applicant->update(['data_snapshot'=>$snapshot]);
+            $this->get($this->gate.'/applicants')->assertOk()->assertSee('Download résumé')
+                ->assertDontSee('9876543210')->assertDontSee('private@home.test');
+            $this->assertSame('full resume',$this->get($url)->assertOk()->streamedContent());
+        }
+        $this->assertDatabaseHas('audit_logs',['action'=>'share.resume_download','subject_id'=>$this->share->id]);
+        $this->applicant->update(['stage'=>'WITHDRAWN']);
+        $this->get($url)->assertNotFound();
+        $this->get($this->gate.'/applicants')->assertDontSee('AP101');
     }
 
     public function test_wrong_codes_disable_the_link_even_across_new_codes(): void
@@ -148,32 +151,6 @@ class DriveShareTest extends TestCase
         $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-01 13:18', 'Asia/Kolkata'));
         $this->invite();
         $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('Expires 15 Mar 2027, 13:18 IST');
-    }
-
-    public function test_early_resume_needs_exact_file_clearance_and_is_removed_on_withdrawal(): void
-    {
-        $this->olderConsent();
-        $this->invite(true);
-        $this->unlock();
-        $file = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
-        Storage::disk($file->disk)->put($file->path,'approved resume');
-        $url = $this->gate.'/resume/'.$this->applicant->id;
-        $this->get($url)->assertNotFound();
-        $review = $this->manage.'/review/'.$this->applicant->id.'/'.$file->uuid;
-        $this->actingAs($this->tpo)->post($review,['action'=>'clear'])->assertSessionHasErrors('checked');
-        $this->post($review,['action'=>'clear','checked'=>1])->assertRedirect()->assertSessionHasNoErrors();
-        Auth::logout();
-        $this->get($this->gate.'/applicants')->assertSee('Download résumé')->assertDontSee('private@home.test');
-        $this->assertSame('approved resume',$this->get($url)->assertOk()->streamedContent());
-        $this->assertDatabaseHas('audit_logs',['action'=>'share.resume_download','subject_id'=>$this->share->id]);
-        $this->actingAs($this->tpo)->post($review,['action'=>'remove'])->assertRedirect()->assertSessionHasNoErrors();
-        Auth::logout();
-        $this->get($url)->assertNotFound();
-        $this->applicant->update(['stage'=>'SHORTLISTED']);
-        $this->get($url)->assertOk();
-        $this->applicant->update(['stage'=>'WITHDRAWN']);
-        $this->get($url)->assertNotFound();
-        $this->get($this->gate.'/applicants')->assertDontSee('AP101');
     }
 
     public function test_code_is_single_use_bound_to_requesting_browser_and_expires(): void
@@ -245,15 +222,11 @@ class DriveShareTest extends TestCase
         $this->get($this->gate.'/applicants')->assertNotFound();
     }
 
-    public function test_new_primary_resume_cannot_inherit_clearance_or_application_consent(): void
+    public function test_new_primary_resume_cannot_inherit_application_consent(): void
     {
-        $this->olderConsent();
         $this->invite(true);
         $this->unlock();
         $first = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
-        $review = $this->manage.'/review/'.$this->applicant->id.'/'.$first->uuid;
-        $this->actingAs($this->tpo)->post($review, ['action'=>'clear','checked'=>1])->assertSessionHasNoErrors();
-        Auth::logout();
         $this->get($this->gate.'/applicants')->assertSee('Download résumé');
         $next = $first->replicate();
         $first->update(['status'=>'SUPERSEDED','is_primary'=>false]);
@@ -265,5 +238,77 @@ class DriveShareTest extends TestCase
         $this->get($this->gate.'/applicants')->assertOk()->assertDontSee('Download résumé');
         $this->applicant->update(['stage'=>'SHORTLISTED']);
         $this->get($this->gate.'/resume/'.$this->applicant->id)->assertNotFound();
+    }
+
+    private function storeResume(\App\Models\Document $file, string $contents): void
+    {
+        Storage::disk($file->disk)->put($file->path, $contents);
+        $file->update(['size_bytes'=>strlen($contents), 'sha256'=>hash('sha256', $contents)]);
+    }
+
+    public function test_company_can_download_approved_resumes_as_an_audited_zip(): void
+    {
+        $first = $this->applicant;
+        $file = $first->student->documents()->where('is_primary',true)->firstOrFail();
+        $this->storeResume($file, 'first approved resume');
+        $secondStudent = $this->makeReady($this->makeStudent('AP102'));
+        $second = app(ApplicationService::class)->apply($secondStudent, $this->job, $secondStudent->user, $this->consentPayload()['declarations']);
+        $second->update(['stage'=>'SHORTLISTED']);
+        $secondFile = $secondStudent->documents()->where('is_primary',true)->firstOrFail();
+        $this->storeResume($secondFile, 'second approved resume');
+
+        $this->invite(true);
+        $zipUrl = $this->gate.'/resumes.zip';
+        $payload = ['applications'=>[$second->id,$first->id]];
+        $this->post($zipUrl,$payload)->assertForbidden();
+        $this->unlock();
+        $this->actingAs($this->tpo)->get($this->manage)->assertOk()->assertSee('2 of 2 applicants have shareable résumés');
+        Auth::logout();
+        $this->get($this->gate.'/applicants')->assertOk()->assertSee('Download all résumés (ZIP)');
+        $response = $this->post($zipUrl,$payload)->assertOk()->assertHeader('Content-Type','application/zip');
+        $this->assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        $path = tempnam(sys_get_temp_dir(),'test-share-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($path));
+            $this->assertSame(2,$zip->numFiles);
+            $this->assertSame('first approved resume',$zip->getFromName('applicant-'.$first->id.'.pdf'));
+            $this->assertSame('second approved resume',$zip->getFromName('applicant-'.$second->id.'.pdf'));
+            $zip->close();
+        } finally {
+            unlink($path);
+        }
+        $log = AuditLog::where('action','share.resume_archive')->firstOrFail();
+        $this->assertEquals($file->id, $log->meta['files'][$first->id]);
+        $this->assertSame('hiring@company.test', $log->meta['recipient']);
+        $second->update(['stage'=>'WITHDRAWN']);
+        $this->post($zipUrl,$payload)->assertNotFound();
+        $this->assertSame(1,AuditLog::where('action','share.resume_archive')->count());
+    }
+
+    public function test_no_archive_for_list_only_invitations_and_no_cross_drive_or_changed_file_downloads(): void
+    {
+        $this->applicant->update(['stage'=>'SHORTLISTED']);
+        $this->invite(false);
+        $this->unlock();
+        $ids = ['applications'=>[$this->applicant->id]];
+        $this->post($this->gate.'/resumes.zip',$ids)->assertNotFound();
+        $this->invite(true);
+        $this->unlock();
+        $other = $this->drive();
+        $student = $this->makeReady($this->makeStudent('AP333'));
+        $foreign = app(ApplicationService::class)->apply($student,$other,$student->user,$this->consentPayload()['declarations']);
+        $foreign->update(['stage'=>'SHORTLISTED']);
+        $this->post($this->gate.'/resumes.zip',['applications'=>[$foreign->id]])->assertNotFound();
+        $this->get($this->gate.'/resume/'.$foreign->id)->assertNotFound();
+        $file = $this->applicant->student->documents()->where('is_primary',true)->firstOrFail();
+        $this->storeResume($file,'approved copy');
+        Storage::disk($file->disk)->put($file->path,'modified copy');
+        $this->post($this->gate.'/resumes.zip',$ids)->assertStatus(409);
+        $this->get($this->gate.'/resume/'.$this->applicant->id)->assertStatus(409);
+        $this->share->update(['revoked_at'=>now()]);
+        $this->post($this->gate.'/resumes.zip',$ids)->assertNotFound();
+        $this->assertSame(0, AuditLog::where('action','share.resume_archive')->count());
     }
 }

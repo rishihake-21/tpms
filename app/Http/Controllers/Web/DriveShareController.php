@@ -33,14 +33,10 @@ class DriveShareController extends Controller
         $events = AuditLog::where('subject_type', 'DriveShare')
             ->whereIn('subject_id', DriveShare::where('drive_id', $drive->id)->select('id'))
             ->latest('id')->simplePaginate(15, ['*'], 'events')->withQueryString();
-        // Only applications made under the older consent still need a contact-free check.
-        $files = $this->applicants->resumes($drive)->where('a.stage','APPLIED')
-            ->whereRaw("coalesce((a.data_snapshot->'consent'->>'version')::int, 0) < ?", [SharedApplicants::FULL_RESUME_CONSENT])
-            ->join('students as s', 's.id', '=', 'a.student_id')->addSelect('s.full_name')
-            ->orderBy('a.id')->simplePaginate(20, ['*'], 'files')->withQueryString();
         $count = $this->applicants->eligible($drive)->count();
+        $available = $this->applicants->downloadable($drive)->count();
 
-        return response()->view('shares.manage', compact('drive','shares','events','files','count'))
+        return response()->view('shares.manage', compact('drive','shares','events','count','available'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -91,24 +87,5 @@ class DriveShareController extends Controller
         });
 
         return back()->with('status','Link disabled for all browsers.');
-    }
-
-    public function review(Request $request, int $drive, int $application, string $uuid)
-    {
-        $drive = $this->active($drive);
-        $request->validate(['action'=>'required|in:clear,remove','checked'=>'required_if:action,clear|in:1']);
-        DB::transaction(function () use ($request, $drive, $application, $uuid) {
-            $app = $this->applicants->eligible($drive)->where('stage','APPLIED')->lockForUpdate()->findOrFail($application);
-            $file = $this->applicants->resumes($drive)->where('a.id',$app->id)->where('documents.uuid',$uuid)->firstOrFail();
-            $keys = ['application_id'=>$app->id,'document_id'=>$file->id];
-            if ($request->input('action') === 'clear') {
-                DB::table('drive_resume_reviews')->upsert([$keys+['reviewed_by'=>$request->user()->id,'reviewed_at'=>now()]], array_keys($keys));
-            } else {
-                DB::table('drive_resume_reviews')->where($keys)->delete();
-            }
-            $this->audit->record('resume.early_'.$request->input('action'), $app, $app->student_id, meta: $keys);
-        });
-
-        return back()->with('status','Early résumé access updated.');
     }
 }

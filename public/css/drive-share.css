@@ -25,3 +25,8 @@
 .hr-list article {padding:18px 0;border-top:1px solid #dae3eb}
 .hr-list article p,.hr-list article h3 {margin:2px 0}
 .hr-page .pager {display:flex;gap:16px}
+
+.hr-resumes {padding:16px 18px;background:#f1f6fa;border-left:3px solid #37688c;margin:20px 0}
+.hr-resumes p {margin-bottom:0}
+.hr-packs {display:flex;flex-wrap:wrap;gap:0 10px}
+.hr-packs button {font-size:14px}

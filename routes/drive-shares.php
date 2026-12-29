@@ -10,7 +10,6 @@ Route::middleware(['auth','role:tpo'])->prefix('tpo/drives/{drive}/shares')
         Route::get('/', 'index')->name('index');
         Route::post('/', 'send')->middleware('throttle:20,1,drive-send')->name('send');
         Route::post('/{share}/revoke', 'revoke')->whereNumber('share')->name('revoke');
-        Route::post('/review/{application}/{uuid}', 'review')->whereNumber('application')->whereUuid('uuid')->name('review');
     });
 
 Route::prefix('company')->middleware([PrivateDriveShare::class])->name('share.')
@@ -22,6 +21,7 @@ Route::prefix('company')->middleware([PrivateDriveShare::class])->name('share.')
             Route::post('verify','verify')->middleware('throttle:20,10,drive-verify')->name('verify');
             Route::get('applicants','applicants')->name('applicants');
             Route::get('applicants.csv','export')->name('csv');
+            Route::post('resumes.zip', 'archive')->middleware('throttle:12,1,share-zip')->name('archive');
             Route::get('resume/{application}','resume')->whereNumber('application')->name('resume');
             Route::post('leave','leave')->name('leave');
         });
