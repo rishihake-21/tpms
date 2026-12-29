@@ -53,7 +53,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const { $, $$, api, esc, fillRows, lpa, num2, dash, fail, download, syncQuery, readFilters, filterValues } = TPMS;
     const n = (v) => `<span class="num">${esc(v == null ? 0 : v)}</span>`;

@@ -27,6 +27,7 @@ use Illuminate\Validation\Rule;
  * What a card contains is deliberately narrower than the college's own view of a student:
  *   - academic records, experiences and documents only once the college verified / approved them
  *   - phone and personal e-mail only from the stages listed in config('tpms.recruiter.contact_visible_stages')
+ *   - the resume (which usually repeats those details) only from config('tpms.recruiter.resume_visible_stages')
  *   - never date of birth, gender, home city, opt-out reason, review notes or rejection reasons
  *   - the application id is the handle; the student's internal id is not exposed
  */
@@ -175,6 +176,7 @@ class ApplicantService
     {
         $student = $a->student;
         $contactVisible = in_array($a->stage->value, config('tpms.recruiter.contact_visible_stages'), true);
+        $resumeVisible = in_array($a->stage->value, config('tpms.recruiter.resume_visible_stages'), true);
         $photo = $student->documents->first(fn ($d) => $d->document_type === DocumentType::PHOTO);
         $resume = $student->documents->first(fn ($d) => $d->document_type === DocumentType::RESUME && $d->is_primary);
         $snapshot = $this->academics->fromRecords($student, $student->academicRecords)->toArray();
@@ -214,7 +216,7 @@ class ApplicantService
             ],
             // Verified numbers only; `missing` / `is_complete` are the college's internal bookkeeping.
             'academics' => array_diff_key($snapshot, ['is_complete' => 1, 'missing' => 1]),
-            'resume' => $resume ? (new DocumentResource($resume))->resolve() : null,
+            'resume' => $resumeVisible && $resume ? (new DocumentResource($resume))->resolve() : null,
         ];
     }
 

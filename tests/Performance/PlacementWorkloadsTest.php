@@ -22,6 +22,7 @@ class PlacementWorkloadsTest extends TestCase
     use CreatesDriveFixtures, DatabaseTransactions;
 
     private int $queries = 0;
+    private int $size;
 
     public function test_placement_workloads(): void
     {
@@ -33,6 +34,8 @@ class PlacementWorkloadsTest extends TestCase
         config(['queue.default' => 'database', 'tpms.result_grace_until' => null, 'tpms.verification_priority_hours' => 72]);
         $this->freezeTime();
         $this->setUpDrives();
+        $this->size = (int) (getenv('TPMS_BENCH_SIZE') ?: 2000);
+        $this->assertTrue($this->size >= 400 && $this->size <= 20000 && $this->size % 2 === 0);
         $this->seedCohort();
         $coordinator = $this->makeCoordinator();
         $request = Request::create('/api/coordinator/verification-queue');
@@ -64,7 +67,7 @@ class PlacementWorkloadsTest extends TestCase
         });
         $this->measure('summary', function () use ($summary, $driveId) {
             $data = $summary->summary($driveId)->getData(true)['data'];
-            $this->assertSame([2000, 1000, 1000, 0], [
+            $this->assertSame([$this->size, intdiv($this->size, 2), intdiv($this->size, 2), 0], [
                 $data['candidates'], $data['eligible'], $data['verification_pending'], $data['not_eligible'],
             ]);
         });
@@ -73,8 +76,8 @@ class PlacementWorkloadsTest extends TestCase
         }, function () {
             DB::beginTransaction();
         }, function () {
-            $this->assertDatabaseCount('jobs', 2000);
-            $this->assertDatabaseCount('notifications', 2000);
+            $this->assertDatabaseCount('jobs', $this->size);
+            $this->assertDatabaseCount('notifications', $this->size);
             DB::rollBack();
         });
 
@@ -115,7 +118,7 @@ class PlacementWorkloadsTest extends TestCase
     {
         DB::statement("INSERT INTO users (name, email, password, role, is_active, email_verified_at)
             SELECT 'Bench' || n, n || '@bench.test', 'disabled', 'student', true, now()
-            FROM generate_series(1,2000) AS n");
+            FROM generate_series(1,?::int) AS n", [$this->size]);
         DB::statement("INSERT INTO student_master_list (university_id, full_name, department_id, branch_id, division_id,
                 admission_type, admission_year, graduation_year, current_semester, claimed_at)
             SELECT name, name, ?, ?, ?, 'REGULAR', 2026, 2029, 5, now() FROM users WHERE email LIKE '%@bench.test'",

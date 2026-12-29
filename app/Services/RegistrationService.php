@@ -38,7 +38,9 @@ class RegistrationService
                 if ($entry === null || $entry->isClaimed()) {
                     throw $refuse();
                 }
-                if ($entry->institutional_email !== null && strtolower($entry->institutional_email) !== $email) {
+                // The roster email is the only proof that the person registering owns this university ID.
+                // An entry without one cannot be claimed online; the T&P office must add it first.
+                if ($entry->institutional_email === null || strtolower($entry->institutional_email) !== $email) {
                     throw $refuse();
                 }
                 if (User::query()->whereRaw('lower(email) = ?', [$email])->exists()) {

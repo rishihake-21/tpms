@@ -28,7 +28,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const { $, api, esc, fillRows, pager, badge, lpa, fmtDT, fmtDate, dash, fail, syncQuery, readFilters, filterValues, debounce } = TPMS;
     const base = @json(route('tpo.drives'));

@@ -18,7 +18,7 @@
     </div>
   @endpush
   @push('scripts')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
       document.querySelector('.dashboard-batch').addEventListener('change', event => {
         const year = event.target.value;
         location.assign(location.pathname + (year ? '?graduation_year=' + encodeURIComponent(year) : ''));

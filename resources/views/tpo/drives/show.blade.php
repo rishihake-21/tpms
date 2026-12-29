@@ -88,7 +88,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const T = TPMS;
     const { $, $$, api, esc, fillRows, pager, badge, label, lpa, fmtDT, fmtDate, dash, notice, fail, toast, flash, confirmAction, debounce, SETTABLE, EMPLOYMENT } = T;
@@ -130,6 +130,7 @@
       $('.ph .meta').innerHTML = `${esc(d.company ? d.company.name : '')}, batch ${esc(d.graduation_year)} ${badge('drive', d.status)}`;
 
       const acts = [];
+      if (['PUBLISHED', 'CLOSED'].includes(d.status)) acts.push(`<a class="btn btn-secondary" href="${listUrl}/${id}/shares">Share with company</a>`);
       if (['PUBLISHED', 'CLOSED'].includes(d.status)) acts.push(`<a class="btn btn-primary" href="${listUrl}/${id}/interviews">Interview schedule</a>`);
       if (d.status === 'DRAFT') acts.push(`<a class="btn btn-secondary" href="${editUrl}">Edit</a>`, `<button type="button" class="btn btn-danger" data-do="delete">Delete draft</button>`, `<button type="button" class="btn btn-primary" data-do="publish">Publish</button>`);
       if (d.status === 'PUBLISHED') acts.push(`<a class="btn btn-secondary" href="${editUrl}">Edit schedule and text</a>`, `<button type="button" class="btn btn-secondary" data-do="close">Close applications</button>`, `<button type="button" class="btn btn-danger" data-do="cancel">Cancel drive</button>`);

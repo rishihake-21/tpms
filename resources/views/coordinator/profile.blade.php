@@ -12,7 +12,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
   (function () {
     const { $, api, esc, fmtDate, dash, fail } = TPMS;
     const val = (v) => (v == null || v === '' ? dash : esc(v));

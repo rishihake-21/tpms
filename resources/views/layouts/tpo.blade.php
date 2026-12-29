@@ -11,6 +11,10 @@
         ['dashboard', 'Dashboard', 'dash', route('tpo.dashboard')],
       ]],
       ['label' => 'Recruitment', 'items' => [
+        ['career', 'Career outcomes', 'chart', route('career')],
+        ['contacts', 'Company follow-ups', 'building', route('tpo.contacts')],
+        ['training', 'Training', 'calendar', route('training')],
+        ['hiring', 'Hiring review', 'file', route('tpo.hiring')],
         ['companies', 'Companies', 'building', route('tpo.companies')],
         ['drives', 'Drives', 'brief', route('tpo.drives')],
         ['applications', 'Applications', 'file', route('tpo.applications')],

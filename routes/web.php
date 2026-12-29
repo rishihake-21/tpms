@@ -36,6 +36,8 @@ Route::get('/', function () {
         'tp_coordinator' => redirect()->route('coordinator.dashboard'),
         'tpo' => redirect()->route('tpo.dashboard'),
         'system_admin' => redirect()->route('admin.dashboard'),
+        'trainer' => redirect()->route('training'),
+        'hod' => redirect()->route('hod.dashboard'),
         'recruiter' => redirect()->route('recruiter.dashboard'),
         default => redirect()->route('login'),
     };
@@ -362,3 +364,5 @@ Route::middleware(['auth', 'role:system_admin'])
 
 // Separate recruiter workspace, protected by recruiter-specific access middleware.
 require __DIR__.'/recruiter-web.php';
+require __DIR__.'/workflows.php';
+require __DIR__.'/drive-shares.php';

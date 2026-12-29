@@ -257,7 +257,7 @@ class RecruiterModuleTest extends TestCase
         $this->semester($student, 2, 'VERIFIED', 9.0);
         $photo = $this->doc($student, 'PHOTO');
         $resume = $this->doc($student, 'RESUME', 'APPROVED', ['is_primary' => true]);
-        $application = $this->apply($student, $this->makeDrive($this->acme));
+        $application = $this->apply($student, $this->makeDrive($this->acme), 'SHORTLISTED');
 
         $this->asRecruiter();
         $card = $this->getJson('/api/recruiter/applicants')->assertOk()->json('data.0');
@@ -398,6 +398,8 @@ class RecruiterModuleTest extends TestCase
         $inline = $this->get('/api/recruiter/documents/' . $uuid)->assertOk();
         $this->assertStringContainsString('inline', (string) $inline->headers->get('Content-Disposition'));
         $this->assertSame('nosniff', $inline->headers->get('X-Content-Type-Options'));
+        // The global security-headers middleware must not replace the document's sandbox policy.
+        $this->assertSame('sandbox', $inline->headers->get('Content-Security-Policy'));
 
         $download = $this->get('/api/recruiter/documents/' . $uuid . '?download=1')->assertOk();
         $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));

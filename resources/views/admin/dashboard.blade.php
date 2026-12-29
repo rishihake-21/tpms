@@ -301,7 +301,7 @@
 
 @push('scripts')
 <script src="{{ asset('js/admin-semesters.js') }}"></script>
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 (function () {
   'use strict';
 

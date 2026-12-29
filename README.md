@@ -59,8 +59,31 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 | `tp_coordinator` | Verification queue, students, drives, applications, and placements for **their own department only** (other departments return 404) |
 | `tpo` | University-wide, read access to students; manages companies, drives, applications, placements, reports; imports the master list |
 | `system_admin` | Manages programmes, departments, divisions and coordinator accounts, and can import the master list. **Gets no student academic or placement data.** |
-| `recruiter` | Read-only applicant cards for their own company's drives |
-| `hod` | Defined in the `Role` enum but reserved for future use |
+| `recruiter` | Job submissions, shortlist recommendations and applicant cards for their own company. Phone, personal email and the resume appear only from `SHORTLISTED` onward (`tpms.recruiter.contact_visible_stages` / `resume_visible_stages`) |
+| `hod` | Read-only dashboard for the assigned department |
+| `trainer` | Sessions, attendance and private feedback for assigned training batches |
+
+## Hiring, training and career workflows
+
+For companies that only need applicants, use [Share with company](docs/company-sharing.md) from the drive page. HR can verify a mailbox and download the list without creating an account.
+
+Apply pending migrations, including the drive share tables, with `php artisan migrate` after installing locked dependencies and building the assets. Check that every unclaimed roster entry has an institutional email before opening registration. Configure mail, the scheduler and upload scanning as documented below.
+
+Provision staff in a trusted console. The password prompt is hidden. Use an existing department ID for a department head.
+
+```sh
+php artisan tpms:staff trainer trainer@example.edu "Training Faculty"
+php artisan tpms:staff hod head@example.edu "Department Head" --department=1
+```
+
+- **Jobs & shortlists** lets a recruiter submit a proposal and recommend applicants from their own company. In **Hiring review**, the TPO can return proposals with feedback or approve one into a draft. Set target departments and eligibility before publication. Approve a recommendation to change the official stage and release the approved resume. A recommendation alone never unlocks personal information.
+- **Hiring review** supports ordered custom rounds and internal scorecards. Use **Applications** to change official stages. A score never rejects a candidate automatically.
+- **Training** lets the TPO enrol a department or division by graduation year. The assigned trainer and TPO can schedule workshops, mock interviews and assessments. Attendance opens at the start time. Save each page separately. Students see only their own records. The mean excludes missing scores and the attendance denominator counts marked sessions.
+- **Offers & outcomes** lets students respond to current offers. Acceptance leaves the placement awaiting TPO verification. Changing terms before verification clears the acceptance. A decline closes the offer and rejects its linked application. TPOs can still process externally confirmed decisions.
+- Students log internship progress against existing experience records. TPOs can review progress and export self-reported destinations by graduation year under **Career outcomes**. The survey is independent of verified placement statistics. **Company follow-ups** records staff interactions and due dates.
+- **Head of department** sign-in opens a department-scoped summary with a graduation-year filter.
+
+Use a dedicated empty, migrated PostgreSQL test database for the optional benchmark. Set `TPMS_BENCH_SIZE` to an even number from 400 through 20000 (default 2000), then run `vendor/bin/phpunit tests/Performance/PlacementWorkloadsTest.php`. Mail delivery is faked.
 
 ## Tech stack
 
@@ -137,6 +160,8 @@ university_id,full_name,institutional_email,program_code,department_code,divisio
 
 Older files that use `branch_code` instead of `program_code` and `division_code` are still accepted.
 
+Every row needs an `institutional_email`. Registration only succeeds with that exact address, which is what stops someone who knows a university ID from claiming another student's account. Roster entries imported before this rule without an email cannot be claimed until the file is re-imported with one.
+
 The import is all-or-nothing: if any row fails validation, nothing is imported. The TPO and system admin can also upload the CSV through `POST /api/master-list/import`.
 
 ## Configuration
@@ -174,6 +199,12 @@ Document rules live in `config/tpms.php`: PDF, JPEG, and PNG only, checked again
 Install [ClamAV](https://docs.clamav.net/manual/Usage/Scanning.html) on each web server and keep its signature database current with FreshClam. Set `TPMS_CLAMAV_BINARY` to the executable path if `clamscan` is outside the PHP process's PATH. Check that the web service account can read PHP upload temporary files and run the scanner.
 
 All document uploads, including academic proofs, photos, and certificates, are scanned before storage. Uploaded roster CSVs are scanned before import. Detection returns a validation error (422). A scanner error or a 30-second timeout blocks the upload (503). Scanning is mandatory outside local and testing environments. Local development defaults to skipping scans until you set `TPMS_SCAN_UPLOADS=true`. Existing stored files are outside the upload check.
+
+### Security headers
+
+`App\Http\Middleware\SecurityHeaders` runs on every response. It sends `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy` and `Permissions-Policy`. Over HTTPS it also sends HSTS for one year. It sets a Content-Security-Policy that allows scripts only from the app's own origin or with the per-request nonce. Any new inline `<script>` needs `nonce="{{ Vite::cspNonce() }}"`. Inline event attributes such as `onclick="..."` are blocked, so bind events with `addEventListener` instead. Responses that set their own policy keep it; for example, document previews keep `sandbox`. Behind a TLS-terminating proxy, configure trusted proxies so `$request->isSecure()` is true.
+
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true` and `TPMS_SCAN_UPLOADS=true`.
 
 ## Seeded accounts
 
@@ -387,7 +418,7 @@ The migration `2026_10_20_000001_add_program_department_division_hierarchy` **ca
 - **S3 / MinIO disk is not configured.** `config/tpms.php` mentions `tpms_s3`, but only `tpms_local` is defined in `config/filesystems.php`. Add the disk (and `composer require league/flysystem-aws-s3-v3`) before setting `TPMS_DOCUMENT_DISK=tpms_s3`.
 - CGPA is the printed CGPA of the latest verified semester, or else the mean of SGPAs. Credit-weighted CGPA needs subject credits.
 - Corrections to locked records are handled by a coordinator unlock rather than a separate request workflow.
-- The `hod` role is reserved and has no portal yet.
+- Training membership uses a snapshot at batch creation. A student who registers later is not automatically enrolled.
 - Legacy `branches` / `branch_id` are still kept for old roster files and API clients. A legacy `branch_code` import preserves the current division when the department stays the same. A transfer uses the new department’s default division.
 - In System Admin, choose **Add programme** and select 1 to 12 semesters. The API defaults to 8 when omitted. Editing the duration leaves students in their existing semesters.
 - Use **Advance semester** to review a programme or one active department. Each confirmation advances one graduation year and current semester by one step, up to the programme limit. When advancing multiple groups for the same year, start with the highest semester so students do not join another group awaiting advancement.

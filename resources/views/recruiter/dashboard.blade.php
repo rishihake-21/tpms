@@ -9,6 +9,7 @@
         ['overview', 'Dashboard', 'dash', '#overview'],
       ]],
       ['label' => 'Recruitment', 'items' => [
+        ['hiring', 'Jobs & shortlists', 'file', route('recruiter.hiring')],
         ['drives', 'Hiring drives', 'brief', '#drives'],
         ['applicants', 'Applicants', 'user', '#applicants'],
       ]],
