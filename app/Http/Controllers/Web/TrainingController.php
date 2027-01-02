@@ -94,16 +94,25 @@ class TrainingController extends Controller
     {
         $batch = $this->batches($request->user())->findOrFail($id);
         $data = $request->validate(['title' => 'required|string|max:120', 'venue' => 'required|string|max:150',
-            'kind' => 'required|in:Workshop,Assessment,Mock interview', 'starts_at' => 'required|date_format:Y-m-d\\TH:i']);
+            'kind' => 'required|in:Workshop,Assessment,Mock interview', 'starts_at' => 'required|date_format:Y-m-d\\TH:i',
+            'duration_minutes' => 'nullable|integer|between:15,480']);
         // The form sends campus wall-clock time; it is stored in UTC.
-        $data['starts_at'] = Carbon::createFromFormat('Y-m-d\\TH:i', $data['starts_at'], config('tpms.timezone'))->utc()->toIso8601String();
-        $session = DB::transaction(function () use ($data, $batch) {
+        $start = Carbon::createFromFormat('Y-m-d\\TH:i', $data['starts_at'], config('tpms.timezone'))->utc();
+        // Catches a mistyped year: a session cannot be deleted once saved.
+        if (! $start->between(now()->subYear(), now()->addYear())) {
+            throw ValidationException::withMessages(['starts_at' => 'Choose a date within one year of today.']);
+        }
+        $data['starts_at'] = $start->toIso8601String();
+        $data['duration_minutes'] = (int) ($data['duration_minutes'] ?? 60);
+        $end = $start->copy()->addMinutes($data['duration_minutes'])->toIso8601String();
+        $session = DB::transaction(function () use ($data, $batch, $end) {
             // Serialize scheduling across the trainer's batches.
             User::lockForUpdate()->findOrFail($batch->trainer_id);
             $busy = DB::table('training_sessions')->whereIn('batch_id', TrainingBatch::where('trainer_id', $batch->trainer_id)->select('id'))
-                ->where('starts_at', $data['starts_at'])->exists();
+                ->where('starts_at', '<', $end)
+                ->whereRaw("starts_at + duration_minutes * interval '1 minute' > ?", [$data['starts_at']])->exists();
             if ($busy) {
-                throw ValidationException::withMessages(['starts_at' => 'This trainer already has a session at that time.']);
+                throw ValidationException::withMessages(['starts_at' => 'This trainer already has a session that overlaps this time.']);
             }
             $session = DB::table('training_sessions')->insertGetId(['batch_id' => $batch->id] + $data);
             $this->audit->record('training.scheduled', $batch, null, null, ['session' => $session]);

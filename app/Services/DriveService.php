@@ -219,6 +219,10 @@ class DriveService
             $drive->branches()->detach();
             $drive->departments()->detach();
             DriveEligibility::query()->where('drive_id', $drive->id)->delete();
+            // A recruiter proposal may point at this draft: put it back in the review queue.
+            DB::table('job_proposals')->where('drive_id', $drive->id)->update([
+                'drive_id' => null, 'status' => 'Pending', 'reviewed_by' => null, 'updated_at' => now(),
+            ]);
             $drive->delete();
 
             $this->audit->record('drive.deleted', $drive, null, $snapshot, null, $tpo);

@@ -187,6 +187,13 @@ class ExperienceService
                 'Only self-declared entries and drafts can be deleted.'
             );
 
+            // Updates (and the placement office's feedback) are shared history, so they are kept.
+            abort_if(
+                DB::table('internship_updates')->where('experience_id', $experience->id)->exists(),
+                409,
+                'This internship has progress updates shared with the placement office, so it cannot be deleted.'
+            );
+
             $snapshot = AuditLogger::snapshot($experience);
             $certificate = $experience->certificate;
             $experience->delete();

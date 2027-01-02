@@ -33,11 +33,22 @@ class HiringController extends Controller
         $drive = $request->filled('drive') ? $drives->firstWhere('id', $request->integer('drive')) : $drives->first();
         abort_if($request->filled('drive') && ! $drive, 404);
         $candidates = $rounds = $scores = collect();
+        // 4. Recommendations waiting on any drive, not only the one on screen.
+        $waiting = $recruiter ? collect() : Application::query()
+            ->join('placement_drives as d', 'd.id', '=', 'applications.drive_id')
+            ->join('companies as c', 'c.id', '=', 'd.company_id')
+            ->whereNotNull('applications.recommended_by')->where('applications.stage', 'APPLIED')
+            ->whereIn('d.status', ['PUBLISHED', 'CLOSED'])
+            ->groupBy('d.id', 'd.title', 'c.name')->orderBy('d.id')
+            ->toBase()->get(['d.id', 'd.title', 'c.name as company', DB::raw('count(*) as total')]);
         if ($drive) {
             $candidates = Application::with('student:id,full_name,department_id', 'student.department:id,code')
                 ->where('drive_id', $drive->id)
                 ->when($recruiter, fn ($q) => $q->visibleToRecruiter($recruiter))
-                ->whereIn('stage', ['APPLIED', ...ApplicationStage::recruitmentValues()])
+                ->where(fn ($q) => $q->whereIn('stage', ['APPLIED', ...ApplicationStage::recruitmentValues()])
+                    // Round results stay on screen for the TPO after selection or rejection.
+                    ->when(! $recruiter, fn ($q) => $q->orWhereExists(fn ($r) => $r->from('round_results')
+                        ->whereColumn('round_results.application_id', 'applications.id'))))
                 ->orderByRaw('(recommended_by is not null) desc')->orderBy('id')
                 ->simplePaginate(20, ['*'], 'people')->withQueryString();
             $rounds = DB::table('hiring_rounds')->where('drive_id', $drive->id)->orderBy('position')->get();
@@ -47,7 +58,7 @@ class HiringController extends Controller
             }
         }
 
-        return view('work.hiring', compact('proposals', 'recruiter', 'drives', 'drive', 'candidates', 'rounds', 'scores'));
+        return view('work.hiring', compact('proposals', 'recruiter', 'drives', 'drive', 'candidates', 'rounds', 'scores', 'waiting'));
     }
 
     public function submit(Request $request)

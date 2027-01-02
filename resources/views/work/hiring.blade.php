@@ -21,6 +21,13 @@
 <div><button>Submit for review</button></div>
 </form></details>
 @endif
+@if($waiting->isNotEmpty())
+<section><h2>Shortlist suggestions waiting</h2>
+@foreach($waiting as $item)
+<p><a href="{{ route('tpo.hiring',['drive'=>$item->id]) }}">{{ $item->company }} · {{ $item->title }}</a> — {{ $item->total }} waiting</p>
+@endforeach
+</section>
+@endif
 <section><h2>Job proposals</h2>
 @forelse($proposals as $job)
 <article>
@@ -52,7 +59,7 @@
 <p class="context">Evaluations are internal. Update official stages in <a href="{{ route('tpo.applications') }}">Applications</a>.</p>
 @endif
 </section>
-<section><h2>Active applicants · {{ $drive->title }}</h2>
+<section><h2>{{ $recruiter ? 'Active applicants' : 'Applicants and results' }} · {{ $drive->title }}</h2>
 @forelse($candidates as $app)
 <article>
 <div class="line"><strong>{{ $app->student->full_name }} · {{ $app->student->department->code }}</strong><small>{{ $app->stage->value }}</small></div>
@@ -65,7 +72,7 @@
 @elseif($recruiter)
 <form method="post" action="{{ route('recruiter.recommend',$app->id) }}">@csrf<button>Recommend for shortlist</button></form>
 @endif
-@elseif(!$recruiter)
+@elseif(!$recruiter && $app->stage->isInRecruitment())
 @foreach($rounds as $step)
 @php($result=$scores->get($app->id,collect())->firstWhere('round_id',$step->id))
 <details><summary>{{ $step->title }} · {{ $result ? $result->verdict.' ('.$result->score.'/100)' : 'Awaiting score' }}</summary>
@@ -74,6 +81,13 @@
 <label>Result<select name="verdict" required><option value="">Choose result</option>@foreach(['Pass','Hold','Fail'] as $value)<option @selected(($result->verdict??'')===$value)>{{ $value }}</option>@endforeach</select></label>
 <label>Internal notes<input name="notes" maxlength="1000" value="{{ $result->notes??'' }}"></label>
 <div><button>Save evaluation</button></div></form></details>
+@endforeach
+@endif
+@if(!$recruiter && !$app->stage->isInRecruitment())
+{{-- Decided applications: history only, scores can no longer be changed. --}}
+@foreach($rounds as $step)
+@php($result=$scores->get($app->id,collect())->firstWhere('round_id',$step->id))
+@if($result)<p>{{ $step->title }} · {{ $result->verdict }} ({{ $result->score }}/100){{ $result->notes ? ' · '.$result->notes : '' }}</p>@endif
 @endforeach
 @endif
 </article>

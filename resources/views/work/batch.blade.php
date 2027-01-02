@@ -11,6 +11,7 @@
 <label>Session name<input required name="title" maxlength="120" value="{{ old('title') }}"></label>
 <label>Format<select name="kind">@foreach(['Workshop','Assessment','Mock interview'] as $kind)<option @selected(old('kind')===$kind)>{{ $kind }}</option>@endforeach</select></label>
 <label>Start ({{ config('tpms.timezone') }})<input required type="datetime-local" name="starts_at" value="{{ old('starts_at') }}"></label>
+<label>Length (minutes)<input required type="number" name="duration_minutes" min="15" max="480" value="{{ old('duration_minutes',60) }}"></label>
 <label>Venue or meeting link<input name="venue" required maxlength="150" value="{{ old('venue') }}"></label>
 <div><button>Schedule session</button></div>
 </form></details>
@@ -28,7 +29,7 @@
 @forelse($sessions as $lesson)
 <article>
 <div class="line"><strong>{{ $lesson->title }}</strong><span>{{ \Carbon\Carbon::parse($lesson->starts_at)->timezone(config('tpms.timezone'))->format('d M Y · H:i T') }}</span></div>
-<p>{{ $lesson->kind }} · {{ $lesson->venue }}</p>
+<p>{{ $lesson->kind }} · {{ $lesson->duration_minutes }} min · {{ $lesson->venue }}</p>
 @if($personal)
 @php($result=$mine->get($lesson->id))
 @if($result)
