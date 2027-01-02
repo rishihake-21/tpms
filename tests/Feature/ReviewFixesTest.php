@@ -40,6 +40,9 @@ class ReviewFixesTest extends TestCase
         $intern = Experience::create(['type' => 'INTERNSHIP', 'student_id' => $student->id, 'organization' => 'Lab', 'role_title' => 'Intern', 'start_date' => today(), 'is_ongoing' => true, 'status' => 'SELF_DECLARED']);
         $this->actingAs($student->user)->post('/career/internships/'.$intern->id, ['progress' => 'Week 1'])->assertRedirect();
         $this->deleteJson('/student/x/experiences/'.$intern->id)->assertStatus(409)->assertSee('progress updates');
+
+        // The page that holds the Edit and Delete buttons must open for a student with an entry.
+        $this->get('/student/experience')->assertOk()->assertSee('/student/x/experiences/'.$intern->id);
         $this->assertNotNull($intern->fresh());
         DB::table('internship_updates')->delete();
         $this->deleteJson('/student/x/experiences/'.$intern->id)->assertSuccessful();

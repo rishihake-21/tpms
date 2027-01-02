@@ -20,7 +20,7 @@
       @if ($isNew)
         data-store="{{ route('student.x.experience.store') }}"
       @else
-        data-update="{{ $apiUrl('student.x.experience.update', 'api/student/experiences/' . $e['id']) }}"
+        data-update="{{ route('student.x.experience.update', $e['id']) }}"
       @endif
       data-pending-cert="{{ $pendingCert ? 1 : 0 }}">
       <div class="dr-h">
@@ -97,7 +97,7 @@
           <button type="button" class="btn btn-secondary" data-drawer-close>Close</button>
         @else
           @if ($canDelete)
-            <button type="button" class="btn btn-danger" data-delete="{{ $apiUrl('student.x.experience.destroy', 'api/student/experiences/' . $e['id']) }}" data-done="Entry deleted.">Delete entry</button>
+            <button type="button" class="btn btn-danger" data-delete="{{ route('student.x.experience.destroy', $e['id']) }}" data-done="Entry deleted.">Delete entry</button>
           @endif
           <span class="sp"></span>
           <button type="button" class="btn btn-secondary" data-drawer-close>Cancel</button>
